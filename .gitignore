@@ -17,3 +17,5 @@
 **/*.tsbuildinfo
 .DS_Store
 Thumbs.db
+/app/src/data/parts-seed.json
+/app/supabase/local-import.sql

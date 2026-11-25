@@ -1,10 +1,8 @@
 ﻿# Torakku 2026
 
-Sistema de gestión y catálogo público de Torakku, desarrollado con React, TypeScript, Vite y Tailwind CSS.
+Sistema de gestión privado y catálogo público de Torakku con React, TypeScript, Vite, Tailwind CSS y Supabase.
 
-El código está en [`app`](app). Consulta las [instrucciones de desarrollo y Vercel](app/README.md).
-
-## Arranque local
+El código y las instrucciones están en [`app`](app/README.md).
 
 ```powershell
 cd app
@@ -15,19 +13,17 @@ npm run dev
 - Gestión: `http://localhost:5173/`
 - Catálogo público: `http://localhost:5173/public.html`
 
+La configuración de Supabase se realiza con `app/supabase/setup.sql`. La gestión requiere una cuenta autorizada; no hay registro público de administradores.
+
 ## Vercel
 
-Crear dos proyectos con Root Directory `app`:
+Usar dos proyectos con Root Directory `app`, Framework Vite y las variables públicas de Supabase:
 
-| Sitio | Build Command | Output Directory | Dominio previsto |
-| --- | --- | --- | --- |
-| Catálogo público | `npm run build:public` | `dist-public` | `torakku.cl` |
-| Gestión | `npm run build` | `dist` | `gestion.torakku.cl` |
+| Sitio | Build Command | Output Directory |
+| --- | --- | --- |
+| Catálogo | `npm run build:public` | `dist-public` |
+| Gestión | `npm run build` | `dist` |
 
-Los dominios y el despliegue se configuran por separado. La gestión requiere autenticación y permisos antes de publicarse con datos reales.
+Dominio futuro del catálogo: `torakku.cl`. Dominio futuro de gestión: `gestion.torakku.cl`. Se puede probar primero con las direcciones que asigna Vercel.
 
-## Documentos de clientes
-
-Los PDF y su índice con nombres de clientes se excluyen del repositorio. El proyecto compila con un archivo de clientes vacío si el índice local no está presente. Las plantillas vacías sí se conservan.
-
-Para generar el archivo local cuando se dispone de la carpeta original, ejecutar `node app/scripts/import-client-archive.mjs` desde la raíz del repositorio. Esto no modifica los originales.
+Los originales de clientes, índices privados, copias de costos y credenciales no se incluyen en Git. Las plantillas vacías y las migraciones sí se versionan. Consulta el README de la aplicación antes de importar datos o desplegar.

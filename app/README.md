@@ -1,38 +1,62 @@
 ﻿# Torakku 2026
 
-Aplicación de gestión y catálogo público con React, TypeScript, Vite y Tailwind CSS.
+React + TypeScript + Vite + Tailwind CSS + Supabase. Dos entradas separadas: gestión privada y catálogo público. El catálogo interno conserva su diseño.
 
-## Desarrollo local
+## Desarrollo
 
-Ejecutar `npm install` y `npm run dev` desde esta carpeta.
+```powershell
+npm ci
+npm run dev
+```
 
-- Gestión y catálogo interno: http://localhost:5173/
+Copiar `.env.example` a `.env.local` y completar la URL y clave pública de Supabase. No colocar claves secretas en variables `VITE_`.
+
+- Gestión: http://localhost:5173/
 - Catálogo público: http://localhost:5173/public.html
-- Datos públicos: `/api/catalog` (middleware de Vite en desarrollo, función de Vercel en producción).
 
-El catálogo interno conserva su implementación. El catálogo público es una entrada independiente. Las cotizaciones públicas abren WhatsApp con el pedido; el visitante confirma el envío allí. No hay pasarela de pago, reserva de existencias ni confirmación automática de venta.
+## Preparación de Supabase
 
-## Compilaciones y dominios
+1. Ejecutar `supabase/setup.sql` completo en SQL Editor. Es repetible y contiene las migraciones de esquema, permisos, proyección pública y guardado transaccional.
+2. Crear `torakku.servicios@gmail.com` en **Authentication → Users → Add user**. Definir la contraseña allí y confirmar el correo al crear la cuenta.
+3. Ejecutar `supabase/authorize-admin.sql` para autorizar esa cuenta.
+4. En el equipo que contiene los originales, ejecutar `supabase/local-import.sql` para importar los 56 repuestos existentes. Este archivo privado se excluye de Git.
+5. Para importar los PDF originales, ejecutar desde la raíz del repositorio `python app/scripts/migrate-client-documents.py`. Solicita la contraseña de manera oculta, no la guarda y omite los archivos ya registrados. Requiere `.env.local` e índice local `src/data/client-archive.json`.
 
-Configurar dos proyectos Vercel con la misma carpeta raíz `app`:
+La importación histórica preserva el año y mes de la carpeta con `date_precision = month`; no atribuye un día de atención real. Los nuevos documentos solo permiten la fecha actual de Chile.
 
-| Proyecto | Comando de compilación | Directorio de salida | Dominio previsto |
+Las políticas RLS restringen clientes, documentos, costos y caja al personal autorizado. El catálogo público consulta únicamente `catalog_products`; un trigger actualiza sus precios e imágenes cuando se guarda un repuesto. La publicación Realtime contiene solo esta tabla pública. Los PDF usan el bucket privado `client-documents` y enlaces firmados; las nuevas fotos se cargan en `product-images`.
+
+## Vercel
+
+Crear dos proyectos desde `47bjotaa/torakku-2026` con **Root Directory `app`** y **Framework Vite**:
+
+| Proyecto | Build Command | Output Directory | Dominio futuro |
 | --- | --- | --- | --- |
-| Catálogo público | `npm run build:public` | `dist-public` | `torakku.cl`, opcionalmente `www.torakku.cl` |
+| Catálogo público | `npm run build:public` | `dist-public` | `torakku.cl` |
 | Gestión | `npm run build` | `dist` | `gestion.torakku.cl` |
 
-El build público desactiva `publicDir`: no copia las plantillas ni los documentos de clientes y no importa la aplicación de gestión. La función `/api/catalog` responde solo con nombre, código, modelos, imagen y precio final. Los costos y proveedores no forman parte de esa respuesta. La fuente Firebase existente sigue pendiente de revisión de permisos para producción.
+En ambos proyectos agregar estas variables a Production y Preview antes de desplegar:
 
-La compra del dominio no configura estos proyectos ni DNS automáticamente. Cuando el dominio esté disponible, agregarlo al proyecto correspondiente en Vercel y copiar exactamente los registros DNS que Vercel indique al proveedor DNS que se utilice. Verificar HTTPS de ambas direcciones.
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-No se ha publicado ni cambiado el catálogo online existente. La gestión todavía necesita autenticación y permisos antes de publicarse con información real. Sus archivos nuevos, papelera y borradores continúan guardándose en el navegador; falta el almacenamiento compartido de Supabase.
+Después de cambiar variables, generar un nuevo despliegue. En Supabase **Authentication → URL Configuration**, usar como Site URL la URL de gestión de Vercel y, cuando exista, el dominio definitivo. No se necesita el dominio para probar con las URLs `.vercel.app`.
+
+Los dos builds excluyen los PDF locales y el índice con nombres de clientes. El build de gestión copia solo plantillas vacías e imágenes de referencia; requiere inicio de sesión y pertenencia a `staff_members` antes de mostrar la aplicación. Ninguna clave secreta es necesaria en el frontend ni en la API de catálogo.
+
+Las URLs futuras del dominio se conservan como enlaces de administración. El dominio y los DNS no se modifican desde este proyecto.
 
 ## Verificación
 
-- `npm run build`
-- `npm run build:public`
-- `node scripts/check-archive-dates.mjs`
-- `node scripts/check-parts.mjs` (lectura real y escrituras simuladas)
-- `node scripts/check-public.mjs` (después de compilar público; lectura real, sin enviar mensajes)
+```powershell
+npm run build
+npm run build:public
+node scripts/check-parts.mjs
+node scripts/check-public.mjs
+node scripts/check-archive-dates.mjs
+node scripts/check-supabase.mjs
+```
 
-`node scripts/import-client-archive.mjs` vuelve a copiar e indexar las carpetas de documentos existentes sin modificar sus originales.
+Las pruebas de SQL usan PostgreSQL aislado con PGlite; no escriben datos en el proyecto remoto. La prueba de Excel verifica códigos como texto, importes, fórmulas y filtros.
+
+Los datos y los documentos antiguos de navegador permanecen en el equipo. La nueva aplicación utiliza Supabase y no copia automáticamente pruebas locales ni conecta con Firebase.

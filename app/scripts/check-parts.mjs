@@ -1,23 +1,8 @@
-﻿import assert from 'node:assert/strict'
-import { calculatePrice, normalizeParts, validatePart, loadParts, publishParts } from '../src/partsData.ts'
-const sample={id:1,proveedor:'JORMAT',codigo:'17959',repuesto:'Bomba',cantidad:1,valorSinDescuento:'182501',descuento:'20',porcentajeGanancia:'45',imagenUrl:'',modelosCompatibles:['Actros'],extra:'preservar'}
-const c=calculatePrice(sample)
-assert.equal(Math.round(c.netCost),146001)
-assert.equal(Math.round(c.netSale),211701)
-assert.equal(Math.round(c.saleWithTax),251924)
-assert.equal(Math.round(c.profit),65700)
-assert.equal(normalizeParts([sample])[0].part.extra,'preservar')
-assert.throws(()=>validatePart({...sample,descuento:101}))
-assert.throws(()=>normalizeParts([{foo:'bar'}]))
-let sent
-await publishParts([sample],'"v1"',async (url,options)=>{sent={url,options};return new Response('null',{status:200,headers:{etag:'"v2"'}})})
-assert.equal(sent.options.headers['if-match'],'"v1"')
-assert.equal(JSON.parse(sent.options.body)[0].extra,'preservar')
-await assert.rejects(()=>publishParts([sample],'"old"',async()=>new Response('',{status:412})),/cambió/)
-await assert.rejects(()=>publishParts([sample],'"v1"',async()=>new Response('',{status:403})),/No se pudieron publicar/)
-await assert.rejects(()=>publishParts([],'"v1"'),/vacío/)
-const live=await loadParts()
-assert.equal(live.rows.length,56)
-assert.ok(live.etag)
-for(const row of live.rows){const result=calculatePrice(row.part);assert.ok(Number.isFinite(result.saleWithTax));assert.ok(result.saleWithTax>=0)}
-console.log('Verificados cálculos originales, importación, campos conservados y conflictos de publicación con solicitudes simuladas. Lectura real: '+live.rows.length+' repuestos. Cero escrituras reales.')
+import assert from 'node:assert/strict'
+import {calculatePrice,normalizeParts,validatePart} from '../src/partCalculations.ts'
+import {createPartsWorkbook} from '../src/partsExcel.ts'
+import ExcelJS from 'exceljs'
+const sample={id:1,proveedor:'Proveedor',codigo:'00179',repuesto:'Bomba',cantidad:1,valorSinDescuento:182501,descuento:20,porcentajeGanancia:45,imagenUrl:'',modelosCompatibles:['Actros'],extra:'conservar'}
+const c=calculatePrice(sample);assert.equal(Math.round(c.saleWithTax),251924);assert.equal(Math.round(c.profit),65700);assert.equal(normalizeParts([sample])[0].part.extra,'conservar');assert.throws(()=>validatePart({...sample,descuento:101}))
+const workbook=await createPartsWorkbook([sample],'Modelo: Actros');const bytes=await workbook.xlsx.writeBuffer();const read=new ExcelJS.Workbook();await read.xlsx.load(bytes);const sheet=read.getWorksheet('Repuestos');assert.equal(sheet.getCell('B5').value,'00179');assert.equal(sheet.getCell('G5').value.formula,'E5*(1-F5)');assert.equal(sheet.getCell('K5').value.formula,'J5*1.19');assert.equal(Math.round(sheet.getCell('K5').value.result),251924);assert.equal(sheet.rowCount,5);assert.equal(sheet.autoFilter,'A4:L5')
+console.log('Verificados cálculos y Excel con códigos, importes y fórmulas. Sin escrituras en bases externas.')

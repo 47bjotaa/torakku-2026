@@ -1,0 +1,37 @@
+import {PGlite} from '@electric-sql/pglite'
+import {readFile,readdir} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+const db=new PGlite()
+await db.exec(`create role anon;create role authenticated;create schema auth;create schema storage;create table auth.users(id uuid primary key,email text);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth,storage to anon,authenticated;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text);alter table storage.objects enable row level security;grant all on storage.objects to authenticated;`)
+const migrationRoot=new URL('../supabase/migrations/',import.meta.url)
+for(const file of (await readdir(migrationRoot)).filter(f=>f.endsWith('.sql')).sort())await db.exec((await readFile(new URL(file,migrationRoot),'utf8')).replace(/^\uFEFF/,''))
+const staff='00000000-0000-0000-0000-000000000001',other='00000000-0000-0000-0000-000000000002'
+await db.exec(`insert into auth.users values('${staff}','torakku.servicios@gmail.com'),('${other}','test@example.com');`)
+await db.exec((await readFile(new URL('../supabase/authorize-admin.sql',import.meta.url),'utf8')).replace(/^\uFEFF/,''))
+await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`)
+const product={id:'17959',name:'Bomba de agua',code:'0017959',supplier:'Privado',models:['Actros'],image_url:'',base_cost:182501,supplier_discount:20,markup_percent:45,location:'A1.1',stock:4,minimum_stock:2,source_data:{id:1}}
+const saved=await db.query('select public.save_products($1::jsonb,$2::jsonb) as versions',[JSON.stringify([product]),'{}'])
+assert.equal((await db.query('select price from public.catalog_products')).rows[0].price,251924)
+await assert.rejects(()=>db.query('select public.save_products($1::jsonb,$2::jsonb)',[JSON.stringify([product]),'{}']),/cambiaron/)
+const next={...product,name:'Bomba actualizada',base_cost:200000}
+await db.query('select public.save_products($1::jsonb,$2::jsonb)',[JSON.stringify([next]),JSON.stringify(saved.rows[0].versions)])
+assert.equal((await db.query('select name from public.catalog_products')).rows[0].name,'Bomba actualizada')
+assert.equal((await db.query('select price from public.catalog_products')).rows[0].price,276080)
+await assert.rejects(()=>db.exec(`insert into public.documents(customer_name,filename,storage_path,document_date)values('Test','test.pdf','test.pdf','2020-01-01')`),/fecha actual/)
+await db.query('select public.import_legacy_document($1,$2,$3,$4,$5,$6,$7)',['00000000-0000-0000-0000-000000000099','legacy-example','Cliente histórico','test.pdf','legacy/2025/08/test.pdf',2025,8])
+const document=(await db.query('select document_date::text,date_precision,customer_id from public.documents')).rows[0];assert.equal(document.document_date,'2025-08-01');assert.equal(document.date_precision,'month')
+await db.query('delete from public.customers where id=$1',[document.customer_id]);assert.equal((await db.query('select customer_id from public.documents')).rows[0].customer_id,null)
+await db.exec(`set request.jwt.claim.sub='${other}';`)
+assert.equal((await db.query('select * from public.products')).rows.length,0)
+await assert.rejects(()=>db.query('select public.save_products($1::jsonb,$2::jsonb)',['[]','{}']),/no autorizado/)
+await db.exec('reset role;set role anon;')
+const fields=Object.keys((await db.query('select * from public.catalog_products')).rows[0]);assert.ok(!fields.includes('supplier'));assert.ok(!fields.includes('base_cost'))
+await assert.rejects(()=>db.query('select * from public.customers'),/permission denied/)
+await assert.rejects(()=>db.query('select * from public.documents'),/permission denied/)
+await assert.rejects(()=>db.query('select * from public.cash_movements'),/permission denied/)
+await assert.rejects(()=>db.exec("update public.catalog_products set price=1"),/permission denied/)
+await db.exec('reset role;')
+const bucket=(await db.query("select public from storage.buckets where id='client-documents'")).rows[0];assert.equal(bucket.public,false)
+await db.exec(await readFile(new URL('../supabase/setup.sql',import.meta.url),'utf8'))
+await db.close()
+console.log('Supabase: migraciones repetibles, acceso privado, usuario autorizado, guardado transaccional, conflictos, sincronización pública, precios y fecha verificados en PostgreSQL aislado.')
