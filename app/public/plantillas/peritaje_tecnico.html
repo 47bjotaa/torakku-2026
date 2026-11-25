@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Peritaje Técnico TORAKKU</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        /* CONFIGURACIÓN BASE */
+        body {
+            font-family: 'Times New Roman', Times, serif;
+            margin: 0;
+            padding: 10px;
+            background-color: #333; /* Fondo oscuro para resaltar la hoja */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* CONTENEDOR RÍGIDO A4 */
+        .page-container {
+            width: 790px;
+            height: 1115px;
+            max-height: 1115px;
+            padding: 40px;
+            background-color: #ffffff;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            position: relative;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        /* MARCA DE AGUA */
+        .page-container::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: 85%; 
+            opacity: 0.08; /* Muy suave para no tapar el texto */
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .page-container > * { position: relative; z-index: 1; }
+
+        /* ENCABEZADO */
+        .header-section {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .document-title {
+            font-size: 38pt;
+            font-weight: 900;
+            letter-spacing: 2px;
+            margin: 0;
+            font-family: 'Arial Black', Impact, sans-serif;
+        }
+
+        .document-title span.red-k { color: #cc0000; }
+
+        .document-subtitle {
+            font-size: 14pt;
+            font-weight: bold;
+            border-bottom: 2px solid black;
+            display: inline-block;
+            padding: 0 5px 5px 5px;
+            margin-top: 5px;
+            letter-spacing: 1px;
+        }
+
+        /* TABLA CLIENTE */
+        .client-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        .client-table td {
+            border: 1px solid #000;
+            padding: 8px;
+            font-size: 11pt;
+            font-weight: bold;
+        }
+
+        .client-table td.label-col {
+            width: 120px;
+        }
+
+        .client-table td input {
+            width: 100%;
+            border: none;
+            outline: none;
+            font-size: 11pt;
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            color: #000;
+            background: transparent;
+            text-transform: uppercase;
+        }
+
+        /* GRID DE TABLAS */
+        .grid-tables {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .inspection-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9.5pt;
+            margin-bottom: 15px;
+        }
+
+        .inspection-table th, .inspection-table td {
+            border: 1px solid #000;
+            padding: 6px;
+        }
+
+        .inspection-table th {
+            background-color: #000;
+            color: #fff;
+            text-align: left;
+            font-size: 10pt;
+            text-transform: uppercase;
+            padding: 8px;
+        }
+
+        .inspection-table th.check-header {
+            width: 30px;
+            text-align: center;
+            font-size: 12pt;
+            padding: 4px;
+        }
+
+        .col-check { 
+            width: 30px;
+            text-align: center; 
+        }
+
+        input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            margin: 0;
+            vertical-align: middle;
+        }
+
+        input[type="text"].volt-input {
+            width: 40px !important;
+            border-bottom: 1px solid #000 !important;
+            text-align: center;
+            font-weight: bold;
+            color: #000;
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            margin: 0 5px;
+            background: transparent;
+            border: none;
+            outline: none;
+        }
+
+        /* OBSERVACIONES */
+        .obs-title {
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 14pt;
+            margin-bottom: 10px;
+            text-decoration: underline;
+            text-align: center;
+        }
+
+        .obs-box {
+            border: 1px solid black;
+            height: 940px; 
+            max-height: 940px;
+            padding: 10px;
+            background-color: transparent;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        .obs-box textarea {
+            width: 100%;
+            height: 100%;
+            resize: none;
+            line-height: 1.4;
+            font-size: 12pt;
+            box-sizing: border-box;
+            color: #000;
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            border: none;
+            outline: none;
+            background: transparent;
+        }
+
+        /* BOTÓN DE DESCARGA */
+        .download-btn {
+            background-color: #27ae60;
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14pt;
+            margin: 20px 0;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        @media print { 
+            body { background-color: transparent; padding: 0; }
+            .page-container { 
+                box-shadow: none; 
+                page-break-after: always; 
+            }
+            .page-container:last-child {
+                page-break-after: auto;
+            }
+            .html2pdf__page-break { page-break-before: always; }
+            .no-print { display: none; } 
+        }
+    </style>
+</head>
+<body>
+
+    <button class="download-btn no-print" id="download-btn">Descargar Peritaje (PDF)</button>
+
+    <div id="peritaje-tecnico">
+        <!-- PÁGINA 1: CHECKLISTS -->
+        <div class="page-container">
+            
+            <div class="header-section">
+                <div class="document-title">
+                    TORA<span class="red-k">KK</span>U
+                </div>
+                <div class="document-subtitle">INFORME DE PERITAJE TÉCNICO</div>
+            </div>
+
+            <table class="client-table">
+                <tr>
+                    <td class="label-col">CLIENTE:</td>
+                    <td><input type="text" id="inputCliente"></td>
+                    <td class="label-col">PATENTE:</td>
+                    <td><input type="text" id="inputPatente"></td>
+                </tr>
+            </table>
+
+            <div class="grid-tables">
+                <!-- Columna Izquierda -->
+                <div>
+                    <!-- CONTROL DE NIVELES -->
+                    <table class="inspection-table">
+                        <thead>
+                            <tr>
+                                <th>CONTROL DE NIVELES</th>
+                                <th class="check-header"><span style="color:#2ecc71">✅</span></th>
+                                <th class="check-header"><span style="color:#e74c3c">❌</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Aceite motor</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Aceite de caja de cambio</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Aceite de diferencial</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Aceite de dirección</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Liquido refrigerante</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Liquido de freno</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Liquido de embrague</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Limpia parabrizas</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                        </tbody>
+                    </table>
+
+                    <!-- CHEQUEO DE LUCES -->
+                    <table class="inspection-table">
+                        <thead>
+                            <tr>
+                                <th style="text-align: center;">CHEQUEO DE LUCES</th>
+                                <th class="check-header"><span style="color:#2ecc71">✅</span></th>
+                                <th class="check-header"><span style="color:#e74c3c">❌</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Luces de posición</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Luces de freno</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Luces intermitente</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Luz de reversa</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Hazard</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Luces alta</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Luces bajas</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr>
+                                <td style="padding: 0;">
+                                    <div style="display: flex; align-items: center; padding: 6px;">
+                                        <div style="flex-grow:1;">Carga batería</div>
+                                        <input type="text" class="volt-input">
+                                        <div>VOLT</div>
+                                    </div>
+                                </td>
+                                <td class="col-check"></td>
+                                <td class="col-check"></td>
+                            </tr>
+                            <tr><td>Bocina</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Limpia parabrizas</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Columna Derecha -->
+                <div>
+                    <!-- ESTANQUEIDAD -->
+                    <table class="inspection-table">
+                        <thead>
+                            <tr>
+                                <th style="text-align: center;">ESTANQUEIDAD</th>
+                                <th class="check-header"><span style="color:#2ecc71">✅</span></th>
+                                <th class="check-header"><span style="color:#e74c3c">❌</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Motor</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Caja de cambios</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Diferencial</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Dirección</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Refrigerante</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Liquido de freno</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Liquido embrague</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Limpia parabrizas</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Petróleo</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Retardador</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                        </tbody>
+                    </table>
+
+                    <!-- INSPECCION GENERAL -->
+                    <table class="inspection-table">
+                        <thead>
+                            <tr>
+                                <th>INSPECCION GENERAL</th>
+                                <th class="check-header"><span style="color:#2ecc71">✅</span></th>
+                                <th class="check-header"><span style="color:#e74c3c">❌</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Correa ventilador</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Frenos delanteros</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Frenos traseros</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Buje ballestas delanteras</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Buje ballesta trasera</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Buje estabilizador delanter</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Buje estabilizador trasero</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Amortiguadores delanteros</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Amortiguadores traseros</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Alza vidrios electr o manu</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Manilla puertas</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Aspa y enbudo</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Reaprete cardan</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Silenblock</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                            <tr><td>Bloqueo diferencial</td><td class="col-check"><input type="checkbox"></td><td class="col-check"><input type="checkbox"></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div> <!-- Fin de la grilla -->
+        </div> <!-- Fin Página 1 -->
+
+        <div class="html2pdf__page-break"></div>
+
+        <!-- PÁGINA 2: OBSERVACIONES -->
+        <div class="page-container">
+            <div class="header-section" style="margin-bottom: 20px;">
+                <div class="obs-title">OBSERVACIONES ADICIONALES</div>
+            </div>
+            
+            <div class="obs-section" style="margin-top: 0;">
+                <div class="obs-box">
+                    <textarea></textarea>
+                </div>
+            </div>
+        </div> <!-- Fin Página 2 -->
+    </div> <!-- Fin Peritaje total -->
+
+    <script>
+        document.getElementById('download-btn').addEventListener('click', function() {
+            const element = document.getElementById('peritaje-tecnico');
+            const clienteInput = document.getElementById('inputCliente');
+            let nombreCliente = (clienteInput && clienteInput.value.trim() !== "") ? clienteInput.value.trim().replace(/\s+/g, '_') : "Cliente";
+            
+            // --- INICIO DEL FIX PARA LOS SALTOS DE LÍNEA EN EL TEXTAREA ---
+            const textarea = document.querySelector('.obs-box textarea');
+            const divTemporal = document.createElement('div');
+            
+            // Replicamos los estilos del textarea para que el PDF se vea igual
+            divTemporal.style.whiteSpace = 'pre-wrap';
+            divTemporal.style.wordWrap = 'break-word';
+            divTemporal.style.width = '100%';
+            divTemporal.style.height = '940px';
+            divTemporal.style.maxHeight = '940px';
+            divTemporal.style.fontSize = '12pt';
+            divTemporal.style.fontFamily = "'Comic Sans MS', cursive, sans-serif";
+            divTemporal.style.color = '#000';
+            divTemporal.style.lineHeight = '1.4';
+            divTemporal.style.boxSizing = 'border-box';
+            divTemporal.style.overflow = 'hidden';
+            
+            // Asignamos el valor actual o el placeholder si está vacío
+            if (textarea.value) {
+                divTemporal.innerText = textarea.value;
+            } else {
+                divTemporal.innerText = textarea.placeholder;
+                divTemporal.style.color = '#757575';
+            }
+
+            // Cambiamos el textarea por nuestro div temporal justo antes de tomar la captura
+            textarea.parentNode.replaceChild(divTemporal, textarea);
+            // --- FIN DEL FIX ---
+
+            const options = {
+                margin: 0,
+                filename: 'Peritaje_' + nombreCliente + '.pdf',
+                image: { type: 'jpeg', quality: 1 },
+                html2canvas: { 
+                    scale: 3, // Máxima nitidez
+                    letterRendering: true,
+                    useCORS: true 
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            
+            // Guardamos el PDF y usamos una Promesa (.then) para restaurar el textarea original
+            html2pdf().from(element).set(options).save().then(() => {
+                divTemporal.parentNode.replaceChild(textarea, divTemporal);
+            });
+        });
+    </script>
+</body>
+</html>

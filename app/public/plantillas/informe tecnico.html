@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Reporte de Trabajo TORAKKU</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Times New Roman', Times, serif;
+            margin: 0;
+            padding: 10px;
+            background-color: #333; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* CONTENEDOR RÍGIDO A4 */
+        .page-container {
+            width: 210mm;
+            min-height: 297mm;
+            height: auto;
+            padding: 12mm;
+            background-color: #ffffff;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            position: relative;
+            box-sizing: border-box;
+            overflow: visible; 
+        }
+
+        /* MARCA DE AGUA */
+        .page-container::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: 85%;
+            opacity: 0.07;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .page-container > * { position: relative; z-index: 1; }
+
+        /* ENCABEZADO */
+        .header-section {
+            text-align: center;
+            margin-bottom: 5mm;
+        }
+
+        .document-title {
+            font-size: 32pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin: 0;
+        }
+
+        .document-title span.red-k { color: #cc0000; }
+
+        .document-subtitle {
+            font-size: 10pt;
+            text-transform: uppercase;
+            font-weight: bold;
+            margin-top: 2px;
+        }
+
+        /* CUADRO OT PEQUEÑO */
+        .ot-box {
+            position: absolute;
+            top: 0;
+            right: 0;
+            border: 1.5px solid black;
+            padding: 2px 5px;
+            font-size: 10pt;
+            font-weight: bold;
+            background: white;
+            width: 80px;
+        }
+
+        .ot-box input {
+            width: 30px;
+            border: none;
+            background: transparent;
+            font-weight: bold;
+            font-size: 10pt;
+            text-align: center;
+            outline: none;
+        }
+
+        /* TABLAS */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 8.5pt;
+            margin-bottom: 3mm;
+            break-inside: avoid; /* Evita que la tabla se rompa en CSS nativo por si acaso */
+        }
+
+        td, th {
+            border: 1px solid black;
+            padding: 2mm;
+            text-align: left;
+        }
+
+        th.label {
+            background-color: #f2f2f2;
+            font-weight: bold;
+            width: 18%;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            border: none;
+            background: transparent;
+            font-family: inherit;
+            font-size: 10pt;
+            outline: none;
+            box-sizing: border-box;
+        }
+
+        /* CONTENEDOR DE SECCIÓN (Agrupa título y caja para que no se separen) */
+        .section-container {
+            break-inside: avoid;
+            page-break-inside: avoid;
+            margin-bottom: 3mm;
+        }
+
+        .section-title {
+            font-size: 9pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-bottom: 1mm;
+            margin-top: 5mm;
+        }
+
+        /* CAJAS DE TEXTO */
+        .area-box {
+            border: 1px solid black;
+            min-height: 25mm;
+            height: auto;
+            padding: 5px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .area-box textarea { 
+            width: 100%;
+            min-height: 23mm;
+            border: none;
+            background: transparent;
+            font-family: inherit;
+            font-size: 10pt;
+            outline: none;
+            resize: none; 
+            overflow: hidden; 
+            line-height: 1.5;
+            box-sizing: border-box;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            word-break: break-all; 
+        }
+
+        /* ÁREA EDITABLE PARA FOTOS Y TEXTO */
+        .editable-area {
+            width: 100%;
+            min-height: 23mm;
+            outline: none;
+            font-size: 10pt;
+            font-family: inherit;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+
+        .editable-area img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 5px auto;
+        }
+
+        .editable-area:empty:before {
+            content: attr(placeholder);
+            color: #aaa;
+        }
+
+        .download-btn {
+            background-color: #27ae60;
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12pt;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body>
+
+    <button class="download-btn no-print" id="download-btn">Descargar PDF</button>
+
+    <div class="page-container" id="reporte-trabajo">
+        
+        <div class="header-section">
+            <div class="ot-box">
+                OT <input type="text" value="01" id="ot-number">
+            </div>
+            <div class="document-title">TORA<span class="red-k">KK</span>U</div>
+            <div class="document-subtitle">Prestación de Servicios Electromecánicos</div>
+            <div class="document-subtitle" style="font-size: 14pt; margin-top: 5px; border-top: 1px solid #eee; display: inline-block; padding-top: 5px;">Informe Técnico</div>
+        </div>
+
+        <table>
+            <tr>
+                <th class="label">Nombre Cliente</th>
+                <td colspan="3"><input type="text"></td>
+            </tr>
+            <tr>
+                <th class="label">Teléfono</th>
+                <td><input type="text"></td>
+                <th class="label">Modelo</th>
+                <td><input type="text"></td>
+            </tr>
+            <tr>
+                <th class="label">E-mail</th>
+                <td><input type="text"></td>
+                <th class="label">Marca</th>
+                <td><input type="text"></td>
+            </tr>
+            <tr>
+                <th class="label">RUT</th>
+                <td><input type="text"></td>
+                <th class="label">Chassis</th>
+                <td><input type="text"></td>
+            </tr>
+            <tr>
+                <th class="label">Fecha Ingreso</th>
+                <td><input type="text"></td>
+                <th class="label">Kilometraje</th>
+                <td><input type="text"></td>
+            </tr>
+            <tr>
+                <th class="label">Fecha Salida</th>
+                <td><input type="text"></td>
+                <th class="label">Patente</th>
+                <td><input type="text"></td>
+            </tr>
+        </table>
+
+        <div class="section-container">
+            <div class="section-title">Presenta falla:</div>
+            <div class="area-box"><textarea rows="1"></textarea></div>
+        </div>
+        
+        <div class="section-container">
+            <div class="section-title">Causa:</div>
+            <div class="area-box"><textarea rows="1"></textarea></div>
+        </div>
+        
+        <div class="section-container">
+            <div class="section-title">Solución:</div>
+            <div class="area-box"><textarea rows="1"></textarea></div>
+        </div>
+        
+        <div class="section-container">
+            <div class="section-title">Respaldo fotográfico:</div>
+            <div class="area-box">
+                <div class="editable-area" contenteditable="true" placeholder="Escriba o pegue sus fotografías aquí (Ctrl+V)..."></div>
+            </div>
+        </div>
+        
+        <div style="text-align: right; font-size: 8pt; margin-top: 10mm; color: #888;">Reporte de Servicio TORAKKU</div>
+    </div>
+
+    <script>
+        // 1. Auto-expandir los textareas mientras se escribe
+        document.querySelectorAll('textarea').forEach(textarea => {
+            textarea.addEventListener('input', function() {
+                this.style.height = 'auto'; 
+                this.style.height = (this.scrollHeight) + 'px'; 
+            });
+        });
+
+        // 2. Generar el PDF con html2pdf blindado
+        document.getElementById('download-btn').addEventListener('click', function() {
+            const element = document.getElementById('reporte-trabajo');
+            const btn = this;
+            
+            btn.style.display = 'none';
+
+            // Fijar los valores de los inputs cortos
+            const inputs = element.querySelectorAll('input[type="text"]');
+            inputs.forEach(i => i.setAttribute('value', i.value));
+
+            // Reemplazar los textareas por DIVs temporalmente para respetar los "Enter"
+            const textareas = element.querySelectorAll('textarea');
+            const reemplazos = [];
+
+            textareas.forEach(t => {
+                const div = document.createElement('div');
+                div.innerHTML = t.value.replace(/\n/g, '<br>');
+                
+                div.style.minHeight = t.style.height || '23mm';
+                div.style.width = '100%';
+                div.style.fontSize = '10pt';
+                div.style.fontFamily = 'inherit';
+                div.style.whiteSpace = 'pre-wrap';
+                div.style.wordBreak = 'break-all';
+                div.style.overflowWrap = 'break-word';
+                div.style.boxSizing = 'border-box';
+                div.style.lineHeight = '1.5';
+
+                t.parentNode.insertBefore(div, t);
+                t.style.display = 'none';
+                
+                reemplazos.push({ original: t, falso: div });
+            });
+
+            // Eliminar temporalmente el placeholder de la zona de fotos
+            const editableAreas = element.querySelectorAll('.editable-area');
+            editableAreas.forEach(area => {
+                if(area.innerText.trim() === "" && area.innerHTML.indexOf('<img') === -1) {
+                    area.setAttribute('data-ph', area.getAttribute('placeholder'));
+                    area.removeAttribute('placeholder');
+                }
+            });
+
+            const otVal = document.getElementById('ot-number').value || "00";
+
+            // CONFIGURACIÓN CLAVE AQUÍ:
+            // Le ordenamos a la librería que NUNCA parta por la mitad a '.section-container', 'table' ni 'tr' (filas).
+            // Si no caben completos, los empujará intactos a la siguiente página.
+            const options = {
+                margin: [15, 0, 15, 0],
+                filename: 'Informe_Tecnico_OT' + otVal + '_Torakku.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { 
+                    scale: 2, 
+                    letterRendering: true,
+                    useCORS: true,
+                    scrollY: 0 
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'], avoid: ['.section-container', 'table', 'tr'] } 
+            };
+
+            // Generar y descargar el PDF automáticamente
+            html2pdf().from(element).set(options).save().then(() => {
+                // Restaurar la página web
+                btn.style.display = 'block';
+                reemplazos.forEach(r => {
+                    r.falso.remove(); 
+                    r.original.style.display = 'block'; 
+                });
+
+                // Restaurar los placeholders
+                editableAreas.forEach(area => {
+                    if(area.hasAttribute('data-ph')) {
+                        area.setAttribute('placeholder', area.getAttribute('data-ph'));
+                        area.removeAttribute('data-ph');
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+﻿import {calculatePrice,normalizeParts,PARTS_URL} from '../src/partsData.ts'
+export async function publicProducts(request:typeof fetch=fetch){const response=await request(PARTS_URL,{cache:'no-store'});if(!response.ok)throw new Error('Catálogo no disponible');const rows=normalizeParts(await response.json());return rows.map(({key,part})=>({id:key,name:part.repuesto,code:part.codigo,models:part.modelosCompatibles,image:part.imagenUrl,price:Math.round(calculatePrice(part).saleWithTax)}))}
+type ApiResponse={setHeader:(key:string,value:string)=>void;status:(code:number)=>ApiResponse;json:(data:unknown)=>void}
+export default async function handler(req:{method?:string},res:ApiResponse){res.setHeader('Cache-Control','no-store');if(req.method!=='GET'){res.status(405).json({error:'Método no permitido'});return}try{res.status(200).json(await publicProducts())}catch{res.status(502).json({error:'No se pudo cargar el catálogo. Intenta nuevamente.'})}}

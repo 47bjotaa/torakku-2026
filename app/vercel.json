@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/((?!api/|plantillas/|archivo-clientes/|assets/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
