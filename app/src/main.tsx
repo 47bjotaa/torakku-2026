@@ -1,7 +1,9 @@
-﻿import { StrictMode,lazy,Suspense } from 'react'
+import {StrictMode,lazy,Suspense} from 'react'
 import {createRoot} from 'react-dom/client'
 import './index.css'
-import './App.css'
-import ManagementGate from './ManagementGate'
-const App=lazy(()=>import('./App'))
-createRoot(document.getElementById('root')!).render(<StrictMode><ManagementGate><Suspense fallback={<div className="auth-screen">Cargando Torakku…</div>}><App/></Suspense></ManagementGate></StrictMode>)
+import {siteSurface} from './siteRoutes'
+const PublicSite=lazy(()=>import('./public-site/Entry'))
+const Management=lazy(()=>import('./ManagementEntry'))
+const surface=siteSurface(window.location.pathname)
+document.title=surface==='management'?'Torakku · Administración':'Torakku · Repuestos Mercedes-Benz'
+createRoot(document.getElementById('root')!).render(<StrictMode><Suspense fallback={<div className="app-loading" role="status">Cargando Torakku…</div>}>{surface==='management'?<Management/>:surface==='public'?<PublicSite/>:<div className="app-loading"><h1>Página no encontrada</h1><a href="/">Volver al catálogo</a></div>}</Suspense></StrictMode>)
