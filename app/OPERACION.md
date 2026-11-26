@@ -49,7 +49,7 @@ Para una recuperación integral del proyecto (Auth, roles y configuración), com
 
 Ejecutar `supabase/migrations/202611260006_stock_movements.sql` antes de usar movimientos de stock. Conserva las cantidades existentes; no inventa un conteo.
 
-En Repuestos: **Contar stock** registra el primer conteo. Después, **Ingresar** suma compras y **Registrar salida** descuenta unidades entregadas o vendidas. **Ajustar cantidad** reemplaza el saldo por un nuevo conteo físico. El historial conserva antes/después, fecha y usuario; no modifica caja ni registra una venta automáticamente. No se permiten salidas con saldo desconocido ni negativo. El stock mínimo dejó de mostrarse; se conserva la columna antigua para compatibilidad.
+En **Repuestos → Editar**, Stock actual permite ingresar o corregir el conteo físico. Agregar unidades suma existencias recibidas y Total en stock muestra el saldo que se guardará. Todo se confirma con el mismo botón de guardado de la ficha y control de versiones. El historial en base de datos conserva los ajustes. El stock mínimo no se muestra. Las ventas todavía deben registrarse manualmente y no se descuentan automáticamente: el catálogo público recibe cotizaciones por WhatsApp, no ventas confirmadas.
 
 Los respaldos nuevos usan formato 5 e incluyen `product_stock_movements`. En una recuperación, restaurar ese historial después de products, desactivando temporalmente el trigger `stock_adjustment_history` en la instancia separada para no generar movimientos ficticios. El verificador también acepta respaldos antiguos de formato 4.
 
