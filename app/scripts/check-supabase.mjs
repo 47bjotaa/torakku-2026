@@ -103,5 +103,23 @@ await assert.rejects(()=>db.exec("update public.catalog_products set price=1"),/
 await db.exec('reset role;')
 const bucket=(await db.query("select public from storage.buckets where id='client-documents'")).rows[0];assert.equal(bucket.public,false)
 await db.exec(await readFile(new URL('../supabase/setup.sql',import.meta.url),'utf8'))
+// Ubicaciones de Sandra: 46 coincidencias exactas, sin tocar cantidades/precios.
+const warehouseSQL=await readFile(new URL('../supabase/update-sandra-locations.sql',import.meta.url),'utf8');
+const warehouseValues=warehouseSQL.match(/insert into torakku_sandra_locations values([\s\S]*?);/)[1];
+await db.exec(`create temporary table location_seed(product_id text,expected_code text,expected_name text,location text);insert into location_seed values ${warehouseValues};insert into public.products(id,name,code,stock,base_cost,supplier_discount,markup_percent,location,source_data) select product_id,expected_name,expected_code,7,10000,5,20,'ANTERIOR','{"extra":"conservar"}'::jsonb from location_seed;`);
+const beforeLocations=(await db.query("select id,stock,base_cost,supplier_discount,markup_percent from public.products order by id")).rows;
+const beforeHistory=(await db.query('select count(*)::integer as n from public.product_stock_movements')).rows[0].n;
+await db.exec(warehouseSQL);
+assert.equal((await db.query("select location from public.products where id='0'")).rows[0].location,'A31.1');
+assert.equal((await db.query("select location from public.products where id='50'")).rows[0].location,'A25.1');
+assert.equal((await db.query("select location from public.products where id='21'")).rows[0].location,'A11.3');
+assert.deepEqual((await db.query('select id,stock,base_cost,supplier_discount,markup_percent from public.products order by id')).rows,beforeLocations);
+assert.equal((await db.query('select count(*)::integer as n from public.product_stock_movements')).rows[0].n,beforeHistory);
+assert.equal((await db.query("select count(*)::integer as n from public.products p join location_seed s on s.product_id=p.id where p.location=s.location and p.source_data->>'extra'='conservar'")).rows[0].n,46);
+await db.exec(warehouseSQL);
+await db.exec(await readFile(new URL('../supabase/apply-stock-and-locations.sql',import.meta.url),'utf8'));
+await db.exec("update public.products set code='CAMBIO' where id='0';update public.products set location='ALTERADA' where id='1';");
+await assert.rejects(()=>db.exec(warehouseSQL),/cambió de código/);await db.exec('rollback');
+assert.equal((await db.query("select location from public.products where id='1'")).rows[0].location,'ALTERADA');
 await db.close()
 console.log('Supabase: migraciones repetibles, acceso privado, usuario autorizado, guardado transaccional, conflictos, sincronización pública, precios y fecha verificados en PostgreSQL aislado.')

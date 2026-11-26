@@ -52,3 +52,9 @@ Ejecutar `supabase/migrations/202611260006_stock_movements.sql` antes de usar mo
 En Repuestos: **Contar stock** registra el primer conteo. Después, **Ingresar** suma compras y **Registrar salida** descuenta unidades entregadas o vendidas. **Ajustar cantidad** reemplaza el saldo por un nuevo conteo físico. El historial conserva antes/después, fecha y usuario; no modifica caja ni registra una venta automáticamente. No se permiten salidas con saldo desconocido ni negativo. El stock mínimo dejó de mostrarse; se conserva la columna antigua para compatibilidad.
 
 Los respaldos nuevos usan formato 5 e incluyen `product_stock_movements`. En una recuperación, restaurar ese historial después de products, desactivando temporalmente el trigger `stock_adjustment_history` en la instancia separada para no generar movimientos ficticios. El verificador también acepta respaldos antiguos de formato 4.
+
+## Ubicaciones de las fotos de Sandra
+
+`supabase/update-sandra-locations.sql` actualiza 46 ubicaciones identificadas por código y nombre. Normaliza A:14.2 como A14.2. Mantiene cantidades y precios; los 10 repuestos que no aparecen en las fotos conservan su ubicación anterior. Dos filas se identificaron por descripción: filtro de aire DELSA (foto 8896, código actual DR5171) y empaquetadura OM651 (último dígito marcado en la foto, código actual MOT00351). No se modifican esos códigos.
+
+Si todavía está pendiente activar movimientos, ejecutar solamente `supabase/apply-stock-and-locations.sql`, que combina ambas actualizaciones en una transacción. Se detiene sin modificar datos si cambió la identidad de algún repuesto. Puede repetirse de forma segura.
