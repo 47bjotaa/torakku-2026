@@ -1,8 +1,35 @@
 {
-  "redirects": [{"source":"/public.html","destination":"/","permanent":true}],
-  "rewrites": [
-    {"source":"/gestion","destination":"/index.html"},
-    {"source":"/gestion/:path*","destination":"/index.html"}
+  "redirects": [
+    {
+      "source": "/public.html",
+      "destination": "/",
+      "permanent": true
+    }
   ],
-  "headers": [{"source":"/gestion/:path*","headers":[{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"Cache-Control","value":"private, no-store"}]}]
+  "rewrites": [
+    {
+      "source": "/gestion",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/gestion/:path*",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/gestion/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    }
+  ],
+  "trailingSlash": false
 }
