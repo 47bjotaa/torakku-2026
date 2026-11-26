@@ -19,7 +19,7 @@ import urllib.request
 from datetime import datetime, timezone
 from zipfile import ZIP_DEFLATED, ZipFile
 
-TABLES = ("products", "catalog_products", "customers", "documents", "cash_movements", "audit_events", "document_purge_jobs", "staff_members")
+TABLES = ("products", "catalog_products", "customers", "documents", "cash_movements", "audit_events", "document_purge_jobs", "staff_members", "product_stock_movements")
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -42,7 +42,7 @@ def verify(path):
             if not safe_path(name) or hashlib.sha256(archive.read(name)).hexdigest() != expected:
                 raise ValueError("El respaldo está incompleto o tiene un archivo alterado.")
         data = json.loads(archive.read("data.json"))
-        if data.get("schema_version") != 4 or any(not isinstance(data.get(table), list) for table in TABLES):
+        if data.get("schema_version") not in (4, 5) or any(not isinstance(data.get(table), list) for table in TABLES if table != "product_stock_movements" or data.get("schema_version") == 5):
             raise ValueError("Estructura del respaldo no reconocida.")
         for doc in data["documents"]:
             if "storage/client-documents/" + doc["storage_path"] not in checksums:
@@ -100,7 +100,7 @@ def main():
         return request("/rest/v1/audit_events?select=id&order=occurred_at.desc,id.desc&limit=1")
 
     before = audit_marker()
-    data = {"schema_version": 4, "created_at": datetime.now(timezone.utc).isoformat(), "objects": []}
+    data = {"schema_version": 5, "created_at": datetime.now(timezone.utc).isoformat(), "objects": []}
     for table in TABLES:
         rows = []
         for offset in range(0, 10000000, 500):

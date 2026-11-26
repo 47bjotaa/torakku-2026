@@ -44,3 +44,11 @@ Guardar una copia diaria fuera del equipo de trabajo y del proyecto Supabase, en
 6. Verificar conteos, total de caja, precios, apertura de varios PDF y acceso anónimo denegado a las tablas privadas. Completar una prueba con la aplicación contra este proyecto antes de sustituir la configuración de producción.
 
 Para una recuperación integral del proyecto (Auth, roles y configuración), complementar este ZIP con `supabase db dump` y la guía oficial de Supabase. La base de datos por sí sola no incluye el contenido de los buckets.
+
+## Stock actual
+
+Ejecutar `supabase/migrations/202611260006_stock_movements.sql` antes de usar movimientos de stock. Conserva las cantidades existentes; no inventa un conteo.
+
+En Repuestos: **Contar stock** registra el primer conteo. Después, **Ingresar** suma compras y **Registrar salida** descuenta unidades entregadas o vendidas. **Ajustar cantidad** reemplaza el saldo por un nuevo conteo físico. El historial conserva antes/después, fecha y usuario; no modifica caja ni registra una venta automáticamente. No se permiten salidas con saldo desconocido ni negativo. El stock mínimo dejó de mostrarse; se conserva la columna antigua para compatibilidad.
+
+Los respaldos nuevos usan formato 5 e incluyen `product_stock_movements`. En una recuperación, restaurar ese historial después de products, desactivando temporalmente el trigger `stock_adjustment_history` en la instancia separada para no generar movimientos ficticios. El verificador también acepta respaldos antiguos de formato 4.

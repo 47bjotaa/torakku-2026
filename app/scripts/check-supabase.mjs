@@ -57,7 +57,7 @@ assert.equal((await db.query('select * from public.documents')).rows.length,1);
 await assert.rejects(()=>db.query('select public.register_documents($1)',[JSON.stringify([{...upload,customer_name:'Otra persona'}])]),/otros datos/);
 await assert.rejects(()=>db.exec("update public.documents set document_date='2020-01-01'"),/permission denied/);
 const snapshot=(await db.query('select public.business_backup_snapshot() as data')).rows[0].data;
-assert.equal(snapshot.schema_version,4);assert.equal(snapshot.documents.length,1);assert.equal(snapshot.objects.length,1);assert.ok(snapshot.cash_movements.length===2);
+assert.equal(snapshot.schema_version,5);assert.equal(snapshot.documents.length,1);assert.equal(snapshot.objects.length,1);assert.ok(snapshot.cash_movements.length===2);
 const contact={id:10001,name:'Cliente simultáneo',rut:'',phone:'',plate:'',deleted_at:null};
 await db.query('select public.save_customers($1,$2,$3)',[JSON.stringify([contact]),[],'{}']);
 await db.query('select public.save_customers($1,$2,$3)',[JSON.stringify([contact]),[],'{}']);
@@ -69,15 +69,36 @@ await db.query("insert into auth.mfa_factors values($1,'verified')",[staff]);
 await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`);
 assert.equal((await db.query('select * from public.products')).rows.length,1);
 assert.equal((await db.query('select public.torakku_security_version() as version')).rows[0].version,5);
+// Entradas/salidas atómicas, reintentos y conteo inicial.
+let stockVersion=(await db.query('select version from public.products where id=$1',['17959'])).rows[0].version;
+const move=async(kind,quantity,requestId,version=stockVersion)=>{const r=(await db.query('select public.move_product_stock($1,$2,$3,$4,$5) as result',['17959',kind,quantity,requestId,version])).rows[0].result;stockVersion=r.version;return r};
+assert.equal((await move('adjustment',10,'10000000-0000-0000-0000-000000000001')).stock,10);
+assert.equal((await move('entry',5,'10000000-0000-0000-0000-000000000002')).stock,15);
+const beforeExit=stockVersion;
+assert.equal((await move('exit',2,'10000000-0000-0000-0000-000000000003')).stock,13);
+const count=(await db.query('select count(*)::integer as n from public.product_stock_movements')).rows[0].n;
+assert.equal((await move('exit',2,'10000000-0000-0000-0000-000000000003',beforeExit)).stock,13);
+assert.equal((await db.query('select count(*)::integer as n from public.product_stock_movements')).rows[0].n,count);
+await assert.rejects(()=>move('exit',14,'10000000-0000-0000-0000-000000000004'),/suficiente/);
+await assert.rejects(()=>move('entry',1,'10000000-0000-0000-0000-000000000005',beforeExit),/otro equipo/);
+await assert.rejects(()=>move('exit',0,'10000000-0000-0000-0000-000000000006'),/inválida/);
+await db.exec('update public.products set stock=null');
+stockVersion=(await db.query('select version from public.products')).rows[0].version;
+await assert.rejects(()=>move('entry',1,'10000000-0000-0000-0000-000000000007'),/conteo inicial/);
+assert.equal((await move('adjustment',0,'10000000-0000-0000-0000-000000000008')).stock,0);
+await assert.rejects(()=>db.exec('delete from public.product_stock_movements'),/permission denied/);
+assert.ok((await db.query('select public.business_backup_snapshot() as data')).rows[0].data.product_stock_movements.length>0);
 await db.exec(`set request.jwt.claim.sub='${other}';`)
 assert.equal((await db.query('select * from public.products')).rows.length,0)
 await assert.rejects(()=>db.query('select public.business_backup_snapshot()'),/no autorizado/)
+await assert.rejects(()=>db.query('select public.move_product_stock($1,$2,$3,$4,$5)',['17959','entry',1,'10000000-0000-0000-0000-000000000009',stockVersion]),/no autorizado/)
 await assert.rejects(()=>db.query('select public.save_products($1::jsonb,$2::jsonb)',['[]','{}']),/no autorizado/)
 await db.exec('reset role;set role anon;')
 const fields=Object.keys((await db.query('select * from public.catalog_products')).rows[0]);assert.ok(!fields.includes('supplier'));assert.ok(!fields.includes('base_cost'))
 await assert.rejects(()=>db.query('select * from public.customers'),/permission denied/)
 await assert.rejects(()=>db.query('select * from public.documents'),/permission denied/)
 await assert.rejects(()=>db.query('select * from public.cash_movements'),/permission denied/)
+await assert.rejects(()=>db.query('select * from public.product_stock_movements'),/permission denied/)
 await assert.rejects(()=>db.exec("update public.catalog_products set price=1"),/permission denied/)
 await db.exec('reset role;')
 const bucket=(await db.query("select public from storage.buckets where id='client-documents'")).rows[0];assert.equal(bucket.public,false)
