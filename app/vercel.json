@@ -18,11 +18,97 @@
   ],
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+        }
+      ]
+    },
+    {
       "source": "/gestion/:path*",
       "headers": [
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://dfgprosdfjyxinjcuszb.supabase.co wss://dfgprosdfjyxinjcuszb.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://dfgprosdfjyxinjcuszb.supabase.co wss://dfgprosdfjyxinjcuszb.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
+        }
+      ]
+    },
+    {
+      "source": "/plantillas/informe tecnico.html",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self' 'unsafe-hashes' 'sha256-29vmhwoVYflsZVQKP+pMZ/FWqq+zYwW0sVg7J/+J2xk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/plantillas/OT para Imprimir.html",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self' 'unsafe-hashes' 'sha256-B6xB2+ToKpHrknC7EcEoUDCcRjxNODNYTphoquIgQYw=' 'sha256-E03Rh5PpgBZL19mDl9369SzZkVXbfP+JnRaq4wlt4SQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/plantillas/Ot.html",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self' 'unsafe-hashes' 'sha256-4W8obg3bxT48pePi/R7/AMbmJAbS9PFnYK4Em9jORpU=' 'sha256-E03Rh5PpgBZL19mDl9369SzZkVXbfP+JnRaq4wlt4SQ=' 'sha256-NHgY2+T5ipX4qahDLwhBzMGPSG09AxBKa11BAIh4w6s=' 'sha256-PQWEmzyrDzU6AKSlLsIQJWwN/DmY3reoQQ1GKff4tn4=' 'sha256-Qlcf1oB/TzM+5RwU5rrNO/5OwisuAIgxkk6KrZhVLJE=' 'sha256-rbBoNj/8YKf7gyF53LszgQrZFdSMIXldrs8yyooQsHc=' 'sha256-zEKt5mNa2PgXe2ZQZzIGMbtEbkFV6rdqa5cBZvoABS4=' 'sha256-zkxGamvWFJmS9XxrtaB7L1dpv89Zl/TvrIVVH+SYRZk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/plantillas/peritaje_tecnico.html",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self' 'unsafe-hashes' 'sha256-DPVaUV+cNQ9fg1jBtNamdXnHYUvYqrora1gYeqqrAt4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
         },
         {
           "key": "Cache-Control",

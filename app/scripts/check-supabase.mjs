@@ -2,7 +2,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {readFile,readdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const db=new PGlite()
-await db.exec(`create role anon;create role authenticated;create schema auth;create schema storage;create table auth.users(id uuid primary key,email text);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth,storage to anon,authenticated;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text);alter table storage.objects enable row level security;grant all on storage.objects to authenticated;`)
+await db.exec(`create role anon;create role authenticated;create schema auth;create schema storage;create table auth.mfa_factors(user_id uuid,status text);create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;create table auth.users(id uuid primary key,email text);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth,storage to anon,authenticated;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);alter table storage.objects enable row level security;grant all on storage.objects to authenticated;`)
 const migrationRoot=new URL('../supabase/migrations/',import.meta.url)
 for(const file of (await readdir(migrationRoot)).filter(f=>f.endsWith('.sql')).sort())await db.exec((await readFile(new URL(file,migrationRoot),'utf8')).replace(/^\uFEFF/,''))
 const staff='00000000-0000-0000-0000-000000000001',other='00000000-0000-0000-0000-000000000002'
@@ -17,12 +17,64 @@ const next={...product,name:'Bomba actualizada',base_cost:200000}
 await db.query('select public.save_products($1::jsonb,$2::jsonb)',[JSON.stringify([next]),JSON.stringify(saved.rows[0].versions)])
 assert.equal((await db.query('select name from public.catalog_products')).rows[0].name,'Bomba actualizada')
 assert.equal((await db.query('select price from public.catalog_products')).rows[0].price,276080)
-await assert.rejects(()=>db.exec(`insert into public.documents(customer_name,filename,storage_path,document_date)values('Test','test.pdf','test.pdf','2020-01-01')`),/fecha actual/)
+await assert.rejects(()=>db.exec(`insert into public.documents(customer_name,filename,storage_path,document_date)values('Test','test.pdf','test.pdf','2020-01-01')`),/permission denied/)
 await db.query('select public.import_legacy_document($1,$2,$3,$4,$5,$6,$7)',['00000000-0000-0000-0000-000000000099','legacy-example','Cliente histórico','test.pdf','legacy/2025/08/test.pdf',2025,8])
 const document=(await db.query('select document_date::text,date_precision,customer_id from public.documents')).rows[0];assert.equal(document.document_date,'2025-08-01');assert.equal(document.date_precision,'month')
-await db.query('delete from public.customers where id=$1',[document.customer_id]);assert.equal((await db.query('select customer_id from public.documents')).rows[0].customer_id,null)
+const customerVersion=(await db.query('select version from public.customers where id=$1',[document.customer_id])).rows[0].version;await db.query('select public.save_customers($1,$2,$3)',[JSON.stringify([{id:document.customer_id,name:'Cliente hist?rico',deleted_at:new Date().toISOString()}]),[],JSON.stringify({[document.customer_id]:customerVersion})]);const deletedVersion=(await db.query('select version from public.customers where id=$1',[document.customer_id])).rows[0].version;await db.query('select public.save_customers($1,$2,$3)',['[]',[document.customer_id],JSON.stringify({[document.customer_id]:deletedVersion})]);assert.equal((await db.query('select customer_id from public.documents')).rows[0].customer_id,null)
+await assert.rejects(()=>db.query('select public.register_documents($1)',[JSON.stringify([{id:'00000000-0000-0000-0000-000000000098',customer_name:'Test',filename:'test.pdf',storage_path:'test.pdf',document_date:'2020-01-01'}])]),/fecha distinta/);
+// Caja idempotente, anulación ?nica y sin permisos de reescritura.
+const request='00000000-0000-0000-0000-000000000088';
+const cash=(await db.query('select public.record_cash_movement($1,$2,$3) as id',[request,'Venta prueba',5000])).rows[0].id;
+assert.equal((await db.query('select public.record_cash_movement($1,$2,$3) as id',[request,'Venta prueba',5000])).rows[0].id,cash);
+await assert.rejects(()=>db.query('select public.record_cash_movement($1,$2,$3)',[request,'Otro',5000]),/otro movimiento/);
+await assert.rejects(()=>db.exec('update public.cash_movements set amount=1'),/permission denied/);
+await assert.rejects(()=>db.exec('delete from public.cash_movements'),/permission denied/);
+const reversal=(await db.query('select public.reverse_cash_movement($1) as id',[cash])).rows[0].id;
+assert.equal((await db.query('select public.reverse_cash_movement($1) as id',[cash])).rows[0].id,reversal);
+assert.equal(Number((await db.query('select sum(amount) as total from public.cash_movements')).rows[0].total),0);
+await assert.rejects(()=>db.query('select public.reverse_cash_movement($1)',[reversal]),/no anulable/);
+// Un documento activo impide vaciarlo; la cola persiste hasta borrar Storage.
+const docId='00000000-0000-0000-0000-000000000099';
+await db.exec("insert into storage.objects(bucket_id,name)values('client-documents','legacy/2025/08/test.pdf')");
+await assert.rejects(()=>db.query('select * from public.queue_document_purge($1)',[[docId]]),/restaurado/);
+await db.query('update public.documents set deleted_at=now() where id=$1',[docId]);
+assert.equal((await db.exec("delete from storage.objects where name='legacy/2025/08/test.pdf' returning id"))[0].rows.length,0);
+assert.equal((await db.query('select * from public.queue_document_purge($1)',[[docId]])).rows.length,1);
+assert.equal((await db.query('select * from public.documents')).rows.length,0);
+await assert.rejects(()=>db.query('select public.complete_document_purge($1)',[[docId]]),/pendientes/);
+await db.exec("delete from storage.objects where name='legacy/2025/08/test.pdf'");
+await db.query('select public.complete_document_purge($1)',[[docId]]);
+assert.equal((await db.query('select * from public.queue_document_purge($1)',[[]])).rows.length,0);
+// Registro de PDF válido, repetible y vinculado al archivo existente.
+const uploadId='00000000-0000-0000-0000-000000000098';
+const today=(await db.query("select to_char(now() at time zone 'America/Santiago','YYYY-MM-DD') as day,to_char(now() at time zone 'America/Santiago','YYYY/MM') as folder")).rows[0];
+const upload={id:uploadId,customer_name:'Cliente PDF',filename:'Documento.pdf',storage_path:today.folder+'/'+uploadId+'.pdf',document_date:today.day};
+await assert.rejects(()=>db.query('select public.register_documents($1)',[JSON.stringify([upload])]),/Storage/);
+await db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['client-documents',upload.storage_path]);
+await db.query('select public.register_documents($1)',[JSON.stringify([upload])]);
+await db.query('select public.register_documents($1)',[JSON.stringify([upload])]);
+assert.equal((await db.query('select * from public.documents')).rows.length,1);
+await assert.rejects(()=>db.query('select public.register_documents($1)',[JSON.stringify([{...upload,customer_name:'Otra persona'}])]),/otros datos/);
+await assert.rejects(()=>db.exec("update public.documents set document_date='2020-01-01'"),/permission denied/);
+const snapshot=(await db.query('select public.business_backup_snapshot() as data')).rows[0].data;
+assert.equal(snapshot.schema_version,4);assert.equal(snapshot.documents.length,1);assert.equal(snapshot.objects.length,1);assert.ok(snapshot.cash_movements.length===2);
+const contact={id:10001,name:'Cliente simultáneo',rut:'',phone:'',plate:'',deleted_at:null};
+await db.query('select public.save_customers($1,$2,$3)',[JSON.stringify([contact]),[],'{}']);
+await db.query('select public.save_customers($1,$2,$3)',[JSON.stringify([contact]),[],'{}']);
+await assert.rejects(()=>db.query('select public.save_customers($1,$2,$3)',[JSON.stringify([{...contact,name:'Cambio sin versión'}]),[],'{}']),/otro equipo/);
+assert.ok((await db.query('select * from public.audit_events')).rows.length>0);
+await assert.rejects(()=>db.exec('delete from public.audit_events'),/permission denied/);
+await db.exec('reset role;');
+await db.query("insert into auth.mfa_factors values($1,'verified')",[staff]);
+await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`);
+assert.equal((await db.query('select * from public.products')).rows.length,0)
+await assert.rejects(()=>db.query('select public.business_backup_snapshot()'),/no autorizado/);
+await assert.rejects(()=>db.query('select public.record_cash_movement($1,$2,$3)',[request,'Venta prueba',5000]),/no autorizado/);
+await db.exec(`set request.jwt.claims='{"aal":"aal2"}';`);
+assert.equal((await db.query('select * from public.products')).rows.length,1);
 await db.exec(`set request.jwt.claim.sub='${other}';`)
 assert.equal((await db.query('select * from public.products')).rows.length,0)
+await assert.rejects(()=>db.query('select public.business_backup_snapshot()'),/no autorizado/)
 await assert.rejects(()=>db.query('select public.save_products($1::jsonb,$2::jsonb)',['[]','{}']),/no autorizado/)
 await db.exec('reset role;set role anon;')
 const fields=Object.keys((await db.query('select * from public.catalog_products')).rows[0]);assert.ok(!fields.includes('supplier'));assert.ok(!fields.includes('base_cost'))

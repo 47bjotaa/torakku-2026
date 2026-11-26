@@ -19,3 +19,7 @@
 Thumbs.db
 /app/src/data/parts-seed.json
 /app/supabase/local-import.sql
+/backups/
+**/__pycache__/
+**/test-results/
+**/playwright-report/

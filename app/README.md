@@ -44,7 +44,7 @@ En este proyecto agregar estas variables a Production y Preview antes de despleg
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-Después de cambiar variables, generar un nuevo despliegue. En Supabase **Authentication → URL Configuration**, usar como Site URL `https://torakku-2026.vercel.app/gestion` y, cuando exista, `https://torakku.cl/gestion`. No se necesita el dominio para probar con las URLs `.vercel.app`.
+Después de cambiar variables, generar un nuevo despliegue. En Supabase **Authentication → URL Configuration**, usar Site URL `https://torakku.cl` y permitir las rutas de recuperación `/gestion` del dominio y del proyecto Vercel. La guía de operación detalla los ajustes del panel.
 
 La compilación excluye los PDF locales y el índice con nombres de clientes. Copia solo plantillas vacías e imágenes de referencia; requiere inicio de sesión y pertenencia a `staff_members` antes de mostrar la aplicación. Ninguna clave secreta es necesaria en el frontend ni en la API de catálogo.
 
@@ -59,8 +59,21 @@ node scripts/check-public.mjs
 node scripts/check-archive-dates.mjs
 node scripts/check-supabase.mjs
 node scripts/check-routes.mjs
+node scripts/check-security-headers.mjs
+python scripts/check-backup.py
+npm audit --audit-level=moderate
+npx playwright install chromium
+npx playwright test
 ```
 
 Las pruebas de SQL usan PostgreSQL aislado con PGlite; no escriben datos en el proyecto remoto. La prueba de Excel verifica códigos como texto, importes, fórmulas y filtros.
 
 Los datos y los documentos antiguos de navegador permanecen en el equipo. La nueva aplicación utiliza Supabase y no copia automáticamente pruebas locales ni conecta con Firebase.
+
+## Seguridad y respaldos
+
+Consultar [OPERACION.md](OPERACION.md) para el SQL incremental, recuperación, cuentas individuales, MFA y copias de seguridad. La administración exige la versión de seguridad 4 antes de cargar los datos. Las pruebas de navegador interceptan las APIs y no escriben en producción.
+
+Las plantillas usan una copia local de html2pdf.js fijada por package-lock.json. Sus scripts y manejadores originales se autorizan con hashes CSP en vercel.json; modificar una plantilla requiere actualizar sus hashes y pasar las cuatro pruebas de descarga PDF. Se conserva su formato.
+
+El exportador Excel genera OOXML con texto escapado, fórmulas controladas y resultados calculados. Los textos de proveedores y repuestos siempre son celdas de texto, incluso si comienzan con `=`.

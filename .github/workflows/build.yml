@@ -1,4 +1,6 @@
 name: Build
+permissions:
+  contents: read
 on:
   push:
     branches: [main]
@@ -6,6 +8,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # La URL es pública. Playwright intercepta todas las peticiones externas.
+      VITE_SUPABASE_URL: https://dfgprosdfjyxinjcuszb.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_tests_only
     defaults:
       run:
         working-directory: app
@@ -23,3 +30,8 @@ jobs:
       - run: node scripts/check-public.mjs
       - run: node scripts/check-supabase.mjs
       - run: node scripts/check-routes.mjs
+      - run: node scripts/check-security-headers.mjs
+      - run: python scripts/check-backup.py
+      - run: npm audit --audit-level=moderate
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test

@@ -1,15 +1,69 @@
-﻿import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {supabase} from './lib/supabase'
 import {archivePeriod,chileDate} from './archiveDates'
 type CloudDocument={id:string;customer_name:string;filename:string;storage_path:string;document_date:string;deleted_at:string|null}
 type ArchiveFile={id:string;year:string;month:number;client:string;filename:string;url:string;path:string;deleted:boolean}
+type Uploaded={id:string;customer_name:string;customer_id?:number;filename:string;storage_path:string;document_date:string}
 export function useClientArchive(){
- const[files,setFiles]=useState<ArchiveFile[]>([]),[ready,setReady]=useState(false),[error,setError]=useState(''),[currentDate,setCurrentDate]=useState(chileDate)
- async function refresh(){if(!supabase){setError('Falta configurar Supabase.');return}const result=await supabase.from('documents').select('id,customer_name,filename,storage_path,document_date,deleted_at').order('document_date',{ascending:false});if(result.error){setError('No se pudieron cargar los documentos de Supabase.');return}const rows=result.data as CloudDocument[];let urls:Record<string,string>={};if(rows.length){const signed=await supabase.storage.from('client-documents').createSignedUrls(rows.map(r=>r.storage_path),3600);if(signed.error){setError('No se pudieron abrir los documentos privados.');return}urls=Object.fromEntries((signed.data??[]).filter(r=>r.path&&r.signedUrl).map(r=>[r.path!,r.signedUrl!]))}setFiles(rows.map(r=>({id:r.id,...archivePeriod(r.document_date),client:r.customer_name,filename:r.filename,url:urls[r.storage_path]??'',path:r.storage_path,deleted:Boolean(r.deleted_at)})));setReady(true);setError('')}
- useEffect(()=>{void refresh();const update=()=>{setCurrentDate(chileDate());void refresh()};const timer=window.setInterval(()=>{setCurrentDate(chileDate())},30000);const renew=window.setInterval(()=>void refresh(),1200000);window.addEventListener('focus',update);return()=>{window.clearInterval(timer);window.clearInterval(renew);window.removeEventListener('focus',update)}},[])
- async function addFiles(incoming:File[],date:string,client:string){if(!supabase||!ready)throw new Error('El archivo de documentos aún no está disponible.');if(date!==chileDate())throw new Error('Solo se permite la fecha actual de Chile.');if(!client.trim()||!incoming.length)throw new Error('Indica el cliente y selecciona un PDF.');const period=archivePeriod(date);for(const file of incoming){if(file.size>25*1024*1024)throw new Error(`${file.name}: el máximo es 25 MB.`);if(await file.slice(0,5).text()!=='%PDF-')throw new Error(`${file.name} no es un PDF válido.`)}const uploaded:string[]=[];try{const rows=[];for(const file of incoming){const id=crypto.randomUUID(),path=`${period.year}/${String(period.month).padStart(2,'0')}/${id}.pdf`;const result=await supabase.storage.from('client-documents').upload(path,file,{contentType:'application/pdf',upsert:false});if(result.error)throw new Error(`No se pudo subir ${file.name}.`);uploaded.push(path);rows.push({id,customer_name:client.trim(),filename:file.name,storage_path:path,document_date:date})}const inserted=await supabase.from('documents').insert(rows);if(inserted.error)throw new Error('No se pudieron registrar los documentos.');}catch(error){if(uploaded.length)await supabase.storage.from('client-documents').remove(uploaded);throw error}await refresh();return period}
- async function setDeleted(id:string,deleted:boolean){if(!supabase)throw new Error('Falta configurar Supabase.');const result=await supabase.from('documents').update({deleted_at:deleted?new Date().toISOString():null}).eq('id',id).select('id').single();if(result.error)throw new Error('No se pudo actualizar el documento.');setFiles(previous=>previous.map(file=>file.id===id?{...file,deleted}:file))}
- async function emptyTrash(){if(!supabase||!ready)throw new Error('El archivo no está disponible.');const removed=files.filter(file=>file.deleted);if(!removed.length)return;const objects=await supabase.storage.from('client-documents').remove(removed.map(file=>file.path));if(objects.error)throw new Error('No se pudieron borrar los archivos.');const result=await supabase.from('documents').delete().in('id',removed.map(file=>file.id)).not('deleted_at','is',null);if(result.error)throw new Error('No se pudo completar el vaciado. Intenta nuevamente.');setFiles(previous=>previous.filter(file=>!removed.some(r=>r.id===file.id)))}
- return {emptyTrash,archive:files.filter(file=>!file.deleted),trash:files.filter(file=>file.deleted),moveToTrash:(id:string)=>setDeleted(id,true),restoreFile:(id:string)=>setDeleted(id,false),currentDate,ready,error,addFiles}
+ const[files,setFiles]=useState<ArchiveFile[]>([]),[ready,setReady]=useState(false),[error,setError]=useState(''),[currentDate,setCurrentDate]=useState(chileDate),[pendingPurges,setPendingPurges]=useState(0)
+ const pending=useRef<{key:string;rows:Uploaded[];uploaded:Set<string>}|null>(null),writing=useRef(false),generation=useRef(0)
+ async function refresh(){
+  if(!supabase)throw new Error('Falta configurar Supabase.')
+  const current=++generation.current,rows:CloudDocument[]=[]
+  for(let offset=0;;offset+=500){const result=await supabase.from('documents').select('id,customer_name,filename,storage_path,document_date,deleted_at').order('id').range(offset,offset+499);if(result.error)throw new Error('No se pudieron cargar los documentos.');rows.push(...result.data as CloudDocument[]);if(result.data.length<500)break}
+  const urls:Record<string,string>={}
+  for(let offset=0;offset<rows.length;offset+=100){const signed=await supabase.storage.from('client-documents').createSignedUrls(rows.slice(offset,offset+100).map(r=>r.storage_path),3600);if(signed.error)throw new Error('No se pudieron abrir los documentos privados.');for(const entry of signed.data??[])if(entry.path&&entry.signedUrl)urls[entry.path]=entry.signedUrl}
+  const jobs=await supabase.from('document_purge_jobs').select('id',{count:'exact',head:true})
+  if(jobs.error)throw new Error('Falta aplicar la actualización de seguridad en Supabase.')
+  if(current!==generation.current)return
+  setPendingPurges(jobs.count??0);setFiles(rows.map(r=>({id:r.id,...archivePeriod(r.document_date),client:r.customer_name,filename:r.filename,url:urls[r.storage_path]??'',path:r.storage_path,deleted:Boolean(r.deleted_at)})));setReady(true);setError('')
+ }
+ useEffect(()=>{let active=true;const update=()=>{setCurrentDate(chileDate());if(!writing.current)void refresh().catch(e=>{if(active)setError(e.message)})};update();const timer=window.setInterval(()=>setCurrentDate(chileDate()),30000),renew=window.setInterval(update,1200000);window.addEventListener('focus',update);return()=>{active=false;generation.current++;window.clearInterval(timer);window.clearInterval(renew);window.removeEventListener('focus',update)}},[])
+ async function addFiles(incoming:File[],date:string,client:string,customerId?:number){
+  if(!supabase||!ready||writing.current)throw new Error('Espera a que el archivo está disponible.')
+  if(date!==chileDate())throw new Error('Solo se permite la fecha actual de Chile.')
+  if(!client.trim()||client.trim().length>180||!incoming.length||incoming.length>30)throw new Error('Indica el cliente y selecciona hasta 30 PDF.')
+  for(const file of incoming){if(file.name.length>255||file.size>25*1024*1024)throw new Error(file.name+': el máximo es 25 MB y 255 caracteres.');if(await file.slice(0,5).text()!=='%PDF-')throw new Error(file.name+' no es un PDF válido.')}
+  writing.current=true;generation.current++
+  const period=archivePeriod(date),key=JSON.stringify([date,client.trim(),customerId,incoming.map(f=>[f.name,f.size,f.lastModified])])
+  if(pending.current?.key!==key)pending.current={key,uploaded:new Set(),rows:incoming.map(file=>{const id=crypto.randomUUID();return {id,customer_id:customerId,customer_name:client.trim(),filename:file.name,storage_path:period.year+'/'+String(period.month).padStart(2,'0')+'/'+id+'.pdf',document_date:date}})}
+  try{
+   for(let i=0;i<incoming.length;i++){
+    const file=incoming[i],row=pending.current.rows[i]
+    if(pending.current.uploaded.has(row.id))continue
+    const result=await supabase.storage.from('client-documents').upload(row.storage_path,file,{contentType:'application/pdf',upsert:false})
+    if(result.error){
+     const existing=await supabase.storage.from('client-documents').download(row.storage_path)
+     if(existing.error||!existing.data||existing.data.size!==file.size)throw new Error('No se pudo confirmar la subida de '+file.name+'. Intenta nuevamente.')
+     const original=await crypto.subtle.digest('SHA-256',await file.arrayBuffer()),stored=await crypto.subtle.digest('SHA-256',await existing.data.arrayBuffer())
+     if(new Uint8Array(original).some((value,index)=>value!==new Uint8Array(stored)[index]))throw new Error('El archivo subido no coincide. No se registró el documento.')
+    }
+    pending.current.uploaded.add(row.id)
+   }
+   const result=await supabase.rpc('register_documents',{p_documents:pending.current.rows})
+   // No borrar objetos ante respuestas ambiguas: la transacción pudo confirmarse.
+   if(result.error)throw new Error('No se pudo confirmar el registro de los PDF. Reintenta sin cerrar esta ventana; no se duplicarán.')
+   pending.current=null
+   try{await refresh()}catch{setError('Documentos guardados. Actualiza para verlos.')}
+   return period
+  }finally{writing.current=false}
+ }
+ async function setDeleted(id:string,deleted:boolean){
+  if(!supabase||writing.current)throw new Error('Espera a que termine la operación anterior.')
+  writing.current=true;generation.current++
+  try{const result=await supabase.from('documents').update({deleted_at:deleted?new Date().toISOString():null}).eq('id',id).select('id').single();if(result.error)throw new Error('El documento cambió o no se pudo actualizar. Actualiza el archivo.');setFiles(previous=>previous.map(file=>file.id===id?{...file,deleted}:file))}finally{writing.current=false}
+ }
+ async function emptyTrash(){
+  if(!supabase||!ready||writing.current)throw new Error('El archivo no está disponible.')
+  writing.current=true;generation.current++
+  try{
+   const queued=await supabase.rpc('queue_document_purge',{p_ids:files.filter(f=>f.deleted).map(f=>f.id)})
+   if(queued.error)throw new Error('La papelera cambió o no se pudo preparar el vaciado. Actualiza antes de reintentar.')
+   const jobs=(queued.data??[]) as {id:string;storage_path:string}[]
+   setFiles(previous=>previous.filter(file=>!jobs.some(job=>job.id===file.id)));setPendingPurges(jobs.length)
+   for(let offset=0;offset<jobs.length;offset+=100){const batch=jobs.slice(offset,offset+100);const removed=await supabase.storage.from('client-documents').remove(batch.map(j=>j.storage_path));if(removed.error)throw new Error('El vaciado quedó pendiente. Pulsa Vaciar papelera para completarlo.');const completed=await supabase.rpc('complete_document_purge',{p_ids:batch.map(j=>j.id)});if(completed.error)throw new Error('Hay borrados pendientes de confirmar. Puedes reintentar de forma segura.');setPendingPurges(previous=>Math.max(0,previous-batch.length))}
+   try{await refresh()}catch{setError('Papelera vaciada. Actualiza el archivo.')}
+  }finally{writing.current=false}
+ }
+ return {emptyTrash,pendingPurges,archive:files.filter(file=>!file.deleted),trash:files.filter(file=>file.deleted),moveToTrash:(id:string)=>setDeleted(id,true),restoreFile:(id:string)=>setDeleted(id,false),currentDate,ready,error,addFiles}
 }
-

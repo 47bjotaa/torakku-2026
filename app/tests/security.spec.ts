@@ -1,0 +1,87 @@
+import {test,expect,type Page} from '@playwright/test'
+import {readFile} from 'node:fs/promises'
+import {unzipSync,strFromU8} from 'fflate'
+const uid='00000000-0000-0000-0000-000000000001'
+const user={id:uid,aud:'authenticated',role:'authenticated',email:'prueba@example.com',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{},factors:[]}
+const token=(aal='aal1')=>['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:uid,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000),aal,amr:[{method:'password',timestamp:Math.floor(Date.now()/1000)}]})).toString('base64url'),'test-signature'].join('.')
+async function backend(page:Page,{upgraded=true,mfa=false}={}){
+ let assurance='aal1'
+ const activeUser={...user,factors:mfa?[{id:'10000000-0000-0000-0000-000000000001',factor_type:'totp',status:'verified',friendly_name:'Prueba MFA',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z'}]:[]}
+ const calls:{name:string;body:Record<string,unknown>}[]=[],movements:Record<string,unknown>[]=[]
+ await page.routeWebSocket('**',socket=>socket.close())
+ await page.route('https://**/*',async route=>{
+  const request=route.request(),url=new URL(request.url())
+  // No real API or authentication request leaves this test browser.
+  if(!url.hostname.endsWith('.supabase.co'))return route.abort()
+  const reply=(data:unknown,status=200,headers:Record<string,string>={})=>route.fulfill({status,contentType:'application/json',headers,body:JSON.stringify(data)})
+  if(request.method()==='OPTIONS')return reply({},200)
+  if(url.pathname==='/auth/v1/token')return reply({access_token:token(assurance),refresh_token:'test-refresh',expires_in:3600,token_type:'bearer',user:activeUser})
+  if(url.pathname==='/auth/v1/user')return reply(activeUser)
+  if(url.pathname.endsWith('/challenge'))return reply({id:'20000000-0000-0000-0000-000000000001',expires_at:Math.floor(Date.now()/1000)+300})
+  if(url.pathname.endsWith('/verify')){assurance='aal2';return reply({access_token:token(assurance),refresh_token:'test-refresh',expires_in:3600,token_type:'bearer',user:activeUser})}
+  if(url.pathname==='/auth/v1/recover'){calls.push({name:'recover',body:request.postDataJSON()});return reply({})}
+  if(url.pathname==='/auth/v1/logout')return reply({})
+  if(url.pathname==='/rest/v1/staff_members')return reply({user_id:uid})
+  if(url.pathname==='/rest/v1/document_purge_jobs')return reply([],200,{'content-range':'*/0'})
+  if(url.pathname==='/rest/v1/cash_movements')return reply(movements)
+  if(url.pathname.startsWith('/rest/v1/rpc/')){
+   const name=url.pathname.split('/').pop()!,body=request.postDataJSON()??{};calls.push({name,body})
+   if(name==='torakku_security_version')return upgraded?reply(4):reply({message:'missing'},404)
+   if(name==='business_backup_snapshot')return reply({schema_version:4,created_at:new Date().toISOString(),objects:[],products:[],catalog_products:[],customers:[],documents:[],cash_movements:[],audit_events:[],document_purge_jobs:[],staff_members:[]})
+   if(name==='record_cash_movement'){await new Promise(resolve=>setTimeout(resolve,300));movements.push({id:1,description:body.p_description,amount:body.p_amount,movement_date:'2026-11-26',request_id:body.p_request_id});return reply(1)}
+   if(name==='reverse_cash_movement'){movements.push({id:2,description:'Anulación: Prueba de caja',amount:-5000,movement_date:'2026-11-26',reverses_movement_id:1});return reply(2)}
+   return reply(null)
+  }
+  if(url.pathname.startsWith('/rest/v1/'))return reply([])
+  return reply({message:'Unexpected mocked request'},400)
+ })
+ return {calls,movements}
+}
+async function login(page:Page){await page.goto('/gestion');await page.getByLabel('Correo',{exact:true}).fill('prueba@example.com');await page.getByLabel('Contraseña',{exact:true}).fill('Contraseña ficticia 123!');await page.getByRole('button',{name:'Ingresar',exact:true}).click()}
+
+test('sin sesión no carga tablas administrativas; recuperación usa /gestion',async({page})=>{
+ const {calls}=await backend(page);await page.goto('/gestion');await expect(page.getByRole('heading',{name:'Administración'})).toBeVisible();expect(calls.filter(c=>c.name==='torakku_security_version')).toHaveLength(0)
+ await page.getByRole('button',{name:'Olvidé mi contraseña'}).click();await page.getByLabel('Correo',{exact:true}).fill('prueba@example.com');await page.getByRole('button',{name:'Enviar enlace'}).click();await expect(page.getByRole('status')).toContainText('Si el correo tiene una cuenta');expect(calls.filter(c=>c.name==='recover')).toHaveLength(1)
+})
+test('bloquea administración si falta la migración, sin cargar el negocio',async({page})=>{
+ const {calls}=await backend(page,{upgraded:false});await login(page);await expect(page.getByRole('alert')).toContainText('falta aplicar la actualización');await expect(page.getByRole('button',{name:'Reintentar',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Mi cuenta',exact:true})).toHaveCount(0);expect(calls.some(c=>c.name==='record_cash_movement')).toBe(false)
+})
+test('caja evita doble envío y conserva el original al anular',async({page})=>{
+ const {calls}=await backend(page);await login(page);await page.locator('nav').getByRole('button',{name:'Caja y cobros',exact:true}).click();await page.getByRole('button',{name:'Nuevo movimiento'}).click();await page.getByLabel('Descripción',{exact:true}).fill('Prueba de caja');await page.getByLabel('Monto',{exact:true}).fill('5000');await page.getByRole('button',{name:'Guardar registro'}).click();await expect(page.getByRole('button',{name:'Guardando…'})).toBeDisabled();await expect(page.getByText('Movimiento guardado.',{exact:true})).toBeVisible();expect(calls.filter(c=>c.name==='record_cash_movement')).toHaveLength(1);expect(calls.find(c=>c.name==='record_cash_movement')!.body.p_request_id).toMatch(/^[a-f0-9-]{36}$/)
+ page.on('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Anular',exact:true}).click();await expect(page.getByText('Anulación: Prueba de caja',{exact:true})).toBeVisible();await expect(page.getByText('Prueba de caja',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Anular',exact:true})).toHaveCount(0)
+})
+test('avisa antes de descartar un cliente y mantiene seis opciones de navegación',async({page})=>{
+ await backend(page);await login(page);await page.locator('nav').getByRole('button',{name:'Clientes',exact:true}).click();await expect(page.locator('nav button')).toHaveCount(6);await page.getByRole('button',{name:'Nuevo cliente'}).click();await page.getByLabel('Cliente o empresa',{exact:true}).fill('Cliente sin guardar');const dialog=page.waitForEvent('dialog'),click=page.getByRole('button',{name:'Cancelar',exact:true}).click();const confirmation=await dialog;expect(confirmation.message()).toContain('sin guardar');await confirmation.dismiss();await click;await expect(page.getByLabel('Cliente o empresa',{exact:true})).toHaveValue('Cliente sin guardar')
+})
+
+test('descarga un respaldo íntegro sin incluir credenciales',async({page},testInfo)=>{
+ await backend(page);await login(page);await page.getByRole('button',{name:'Mi cuenta',exact:true}).click()
+ const downloading=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar respaldo completo'}).click();const download=await downloading,path=testInfo.outputPath('respaldo.zip');await download.saveAs(path)
+ const files=unzipSync(await readFile(path)),data=strFromU8(files['data.json']),manifest=JSON.parse(strFromU8(files['checksums.json']))
+ expect(JSON.parse(data).schema_version).toBe(4);expect(manifest['data.json']).toMatch(/^[a-f0-9]{64}$/);expect(data).not.toContain('access_token');expect(data).not.toContain('refresh_token');expect(data).not.toContain('PUBLISHABLE_KEY')
+})
+
+for(const filename of ['Ot.html','OT para Imprimir.html','informe tecnico.html','peritaje_tecnico.html']){
+ test('plantilla conserva descarga PDF: '+filename,async({page},testInfo)=>{
+  test.setTimeout(45000)
+  await page.route('https://**/*',route=>route.abort())
+  page.on('dialog',dialog=>dialog.accept('Prueba_Torakku'))
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message))
+  const response=await page.goto('/plantillas/'+encodeURIComponent(filename))
+  expect(response!.headers()['content-security-policy']).toContain("script-src 'self' 'unsafe-hashes'")
+  await expect(page.locator('#download-btn')).toBeVisible()
+  expect(await page.evaluate(()=>typeof (window as unknown as {html2pdf:unknown}).html2pdf)).toBe('function')
+  // Un script que no pertenece a la plantilla queda bloqueado por CSP.
+  expect(await page.evaluate(()=>{const script=document.createElement('script');script.textContent='window.injected=true';document.body.append(script);return Boolean((window as unknown as {injected:boolean}).injected)})).toBe(false)
+  if(filename==='informe tecnico.html')await page.locator('textarea').first().fill('<img src=x onerror="window.injected=true">\nTexto de prueba')
+  const downloading=page.waitForEvent('download')
+  await page.locator('#download-btn').click()
+  const download=await downloading,path=testInfo.outputPath(filename+'.pdf');await download.saveAs(path)
+  const bytes=await readFile(path);expect(bytes.subarray(0,5).toString()).toBe('%PDF-');expect(bytes.length).toBeGreaterThan(1000);expect(errors).toEqual([])
+ })
+}
+
+test('MFA exige el código antes de cargar la administración',async({page})=>{
+ const {calls}=await backend(page,{mfa:true});await login(page);await expect(page.getByRole('heading',{name:'Verifica tu ingreso'})).toBeVisible();expect(calls.some(c=>c.name==='torakku_security_version')).toBe(false)
+ await page.getByLabel('Código de tu aplicación',{exact:true}).fill('123456');await page.getByRole('button',{name:'Verificar',exact:true}).click();await expect(page.getByRole('button',{name:'Mi cuenta',exact:true})).toBeVisible();expect(calls.some(c=>c.name==='torakku_security_version')).toBe(true)
+})
