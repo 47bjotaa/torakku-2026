@@ -4,7 +4,7 @@ import {unzipSync,strFromU8} from 'fflate'
 const uid='00000000-0000-0000-0000-000000000001'
 const user={id:uid,aud:'authenticated',role:'authenticated',email:'prueba@example.com',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{},factors:[]}
 const token=(aal='aal1')=>['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:uid,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000),aal,amr:[{method:'password',timestamp:Math.floor(Date.now()/1000)}]})).toString('base64url'),'test-signature'].join('.')
-async function backend(page:Page,{upgraded=true,mfa=false}={}){
+async function backend(page:Page,{upgraded=true,mfa=false,parts=false}={}){
  let assurance='aal1'
  const activeUser={...user,factors:mfa?[{id:'10000000-0000-0000-0000-000000000001',factor_type:'totp',status:'verified',friendly_name:'Prueba MFA',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z'}]:[]}
  const calls:{name:string;body:Record<string,unknown>}[]=[],movements:Record<string,unknown>[]=[]
@@ -23,9 +23,11 @@ async function backend(page:Page,{upgraded=true,mfa=false}={}){
   if(url.pathname==='/auth/v1/logout')return reply({})
   if(url.pathname==='/rest/v1/staff_members')return reply({user_id:uid})
   if(url.pathname==='/rest/v1/document_purge_jobs')return reply([],200,{'content-range':'*/0'})
+  if(url.pathname==='/rest/v1/products')return reply(parts?[{id:'test-part',name:'Bomba de prueba',code:'TEST-1',supplier:'Prueba',models:['Actros'],image_url:'',base_cost:10000,supplier_discount:0,markup_percent:30,location:'',stock:null,minimum_stock:2,source_data:{id:'test-part'},version:'00000000-0000-0000-0000-000000000007'}]:[])
   if(url.pathname==='/rest/v1/cash_movements')return reply(movements)
   if(url.pathname.startsWith('/rest/v1/rpc/')){
    const name=url.pathname.split('/').pop()!,body=request.postDataJSON()??{};calls.push({name,body})
+   if(name==='save_products')return reply({'test-part':'00000000-0000-0000-0000-000000000008'})
    if(name==='torakku_security_version')return upgraded?reply(4):reply({message:'missing'},404)
    if(name==='business_backup_snapshot')return reply({schema_version:4,created_at:new Date().toISOString(),objects:[],products:[],catalog_products:[],customers:[],documents:[],cash_movements:[],audit_events:[],document_purge_jobs:[],staff_members:[]})
    if(name==='record_cash_movement'){await new Promise(resolve=>setTimeout(resolve,300));movements.push({id:1,description:body.p_description,amount:body.p_amount,movement_date:'2026-11-26',request_id:body.p_request_id});return reply(1)}
@@ -84,4 +86,17 @@ for(const filename of ['Ot.html','OT para Imprimir.html','informe tecnico.html',
 test('ingreso con correo y contraseña sin pedir QR ni códigos',async({page})=>{
  await backend(page,{mfa:true});await login(page);await expect(page.getByRole('button',{name:'Mi cuenta',exact:true})).toBeVisible();await expect(page.getByLabel('Código de tu aplicación',{exact:true})).toHaveCount(0)
  await page.getByRole('button',{name:'Mi cuenta',exact:true}).click();await expect(page.getByRole('button',{name:'Descargar respaldo completo'})).toBeVisible();await expect(page.getByRole('button',{name:'Activar segundo factor'})).toHaveCount(0)
+})
+
+test('ficha confirma cambios con diálogo propio y guarda stock contado',async({page},testInfo)=>{
+ const {calls}=await backend(page,{parts:true});await login(page);await page.locator('nav').getByRole('button',{name:'Repuestos',exact:true}).click()
+ const nativeDialogs:string[]=[];page.on('dialog',dialog=>{nativeDialogs.push(dialog.message());void dialog.dismiss()})
+ await page.getByRole('button',{name:'Editar',exact:true}).click();await page.getByRole('button',{name:'Cerrar ficha',exact:true}).click();await expect(page.locator('.part-editor')).not.toBeVisible()
+ await page.getByRole('button',{name:'Editar',exact:true}).click();await expect(page.getByLabel('Cantidad actual en bodega',{exact:true})).toHaveValue('');await page.getByLabel('Cantidad actual en bodega',{exact:true}).fill('12');await page.getByLabel('Stock mínimo',{exact:true}).fill('3');await page.getByLabel('Ubicación en bodega',{exact:true}).fill('A1.1')
+ await page.getByRole('button',{name:'Cerrar ficha',exact:true}).click();await expect(page.getByRole('dialog',{name:'¿Salir sin guardar?',exact:true})).toBeVisible();await page.screenshot({path:testInfo.outputPath('confirmacion.png')});await page.getByRole('button',{name:'Seguir editando',exact:true}).click();await expect(page.getByLabel('Cantidad actual en bodega',{exact:true})).toHaveValue('12')
+ await page.getByRole('button',{name:'Guardar y actualizar catálogo',exact:true}).click();await expect(page.locator('.part-editor')).not.toBeVisible();expect(nativeDialogs).toEqual([])
+ const saved=calls.find(c=>c.name==='save_products')!.body.p_products as {stock:number;minimum_stock:number;location:string}[];expect(saved[0].stock).toBe(12);expect(saved[0].minimum_stock).toBe(3);expect(saved[0].location).toBe('A1.1');await expect(page.getByText('12 unidades',{exact:true})).toBeVisible()
+})
+test('Escape permite descartar cambios sin alertas del navegador',async({page})=>{
+ await backend(page,{parts:true});await login(page);await page.locator('nav').getByRole('button',{name:'Repuestos',exact:true}).click();await page.getByRole('button',{name:'Editar',exact:true}).click();await page.getByLabel('Cantidad actual en bodega',{exact:true}).fill('0');await page.keyboard.press('Escape');await page.getByRole('button',{name:'Salir sin guardar',exact:true}).click();await expect(page.locator('.part-editor')).not.toBeVisible();await page.getByRole('button',{name:'Editar',exact:true}).click();await expect(page.getByLabel('Cantidad actual en bodega',{exact:true})).toHaveValue('')
 })

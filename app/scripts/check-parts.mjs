@@ -10,3 +10,5 @@ assert.ok(sheet.includes('<f>E5*(1-F5)</f>'));assert.ok(sheet.includes('<f>J5*1.
 assert.ok(sheet.includes('=HYPERLINK(&quot;https://example.com&quot;)'));assert.equal((sheet.match(/<f>/g)||[]).length,5);assert.ok(!Object.keys(zip).some(k=>k.includes('externalLink')))
 if(process.argv[2]){const {writeFile}=await import('node:fs/promises');await writeFile(process.argv[2],bytes)}
 console.log('Excel verificado: ZIP válido, códigos como texto, IVA, fórmulas, estilos y texto sin inyección de fórmulas.')
+
+for(const stock of [-1,1.5,2147483648])assert.throws(()=>validatePart({...sample,stock}));assert.equal(validatePart({...sample,stock:0}).stock,0);assert.equal(validatePart({...sample,stock:undefined}).stock,undefined);
