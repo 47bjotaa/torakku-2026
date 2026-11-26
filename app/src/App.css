@@ -26,3 +26,4 @@
 .management-account{position:fixed;right:1.5rem;top:1rem;display:flex;gap:.5rem;z-index:30}.management-account button{display:flex;align-items:center;gap:.4rem;background:#191919;color:#eee;border:1px solid #383838;border-radius:.5rem;padding:.55rem .7rem;cursor:pointer}.account-tabs{display:flex;gap:.7rem;margin-bottom:1.5rem}.account-security{max-height:90vh;overflow:auto}.account-security p{line-height:1.7}.mfa-qr{display:block;width:200px;max-width:100%;background:white;border-radius:.5rem;padding:.5rem;margin:1rem auto}.mfa-secret{display:block;overflow-wrap:anywhere;padding:1rem}.audit-list{max-height:50vh;overflow:auto}.auth-logo{text-decoration:none}.auth-card .text-button{margin-top:1rem}.record-row{gap:1rem}@media(max-width:600px){.management-account{top:.8rem;right:.5rem}.management-account button{font-size:.8rem;padding:.45rem}.record-row{flex-wrap:wrap}}
 
 .part-edit-fields{border:0;padding:0;margin:0;min-width:0}
+.auth-logo{display:block}
