@@ -1,69 +1,68 @@
--- Ubicaciones transcritas de las dos fotografías enviadas por Sandra.
--- Solo cambia ubicación. Conserva precios, cantidades y códigos actuales.
--- DELSA: foto 8896, catálogo DR5171 (mismo nombre). OM651: último dígito
--- marcado en la foto; se conserva MOT00351, identificado por descripción.
-begin;
-create temporary table torakku_sandra_locations (
- product_id text primary key,expected_code text not null,expected_name text not null,location text not null
-) on commit drop;
-insert into torakku_sandra_locations values
- ('0','17959','BOMBA AGUA ACTROS C/ RETAR FEBI','A31.1'),
- ('1','9978','TENSOR CORREA ACTROS POLEA METALICA (INPART)','A31.2'),
- ('2','25200','REPARACION RETARDADOR ACTROS VR 115HV MEMBRANA ( IMPART)','A38.1'),
- ('3','25220','REPARACION RETARDADOR ACTROS VOIT 115 SELLOS (DPH )','A38.2'),
- ('4','7937','JUEGO DE EMPAQUETADURA MP2 ACTROS OM 501 LA COMPLETO ( DPH)','A26.1'),
- ('5','24934','SOPORTE MOTOR DELANTERO Y TRASERO ACTROS DE FIERRO','A30.2'),
- ('6','2861','CILINDRO EMBRAGUE ACTROS HOYO GRANDE (SAMPA)','A39.1'),
- ('7','21863','SERVO EMBRAGUE ACTROS PENTOSIN (FEBI)','A27.2'),
- ('8','20267','SERVO EMBRAGUE ACTROS PENTOSIN (MAY)','A27.1'),
- ('9','20245','VALVULA PROTECTORA 6 VIAS CON ENCHUFE ELEC ( MAY)','A39.2'),
- ('10','21950','TERMOSTATO 83 GRADOS ACTROS (FEBI)','A38.3'),
- ('11','24101','FILTRO DE ACEITE ACTROS MP 1-2-3 (ALCO)','A35.1'),
- ('12','24100','FILTRO PETROLEO ACTROS MP1-2-3 OM541/AXOR OM457 OM460','A34.1'),
- ('13','24129','FILTRO RACOR ACTROS LARGO R90MER( ALCO)','A30.1'),
- ('50','DR5171','FILTRO DE AIRE ACTROS ( DELSA)','A25.1'),
- ('14','23678','FILTRO SECADOR AIRE ADBLUE MERCEDES/VOLVO','A31.3'),
- ('15','FIL00041','FILTRO DE ACEITE 315-415-515 (TOURER OM651) MEYLE','A14.2'),
- ('16','FIL00042','FILTRO-COMBUSTIBLE 315-415-515 VITO-VIANO-TOUNER CON MOTOR OM651(BOSCH)','A14.1'),
- ('17','FIL00039','FILTRO DE AIRE 315-415-515 (MEYLE)','A10.1'),
- ('18','FIL00027','FILTRO POLEN 315-415-515 (MEYLE)','A9.2'),
- ('19','MOT00140','VALVULA CONVERTIDORA DE PRESION TURBO 315-415-515 (FAE)','A5.3'),
- ('20','MOT00402','BOMBA DE AGUA 315-415-515 POLEA LISA ALEMANA (MEYLE)','A18.1'),
- ('21','MOT00351','EMPAQUETADURA MOTOR COMPLETOCM651 315-415-515 VITO VIANO TOURET (CICCARELLI)','A11.3'),
- ('22','REF00012','TERMOSTATO 315-415-515 (BROALAU)','A11.1'),
- ('23','REF00065','TERMOSTATO 315-415-515 VITO W639 TOURER (MEYLE)','A18.2'),
- ('24','REF00067','ASPA VENTILADOR COMPLETA (BORGWARNER)','A15.1'),
- ('25','MOT00278','TENSOR CORREA 315-415-515 MARCA (OE GERMANY)','A15.2'),
- ('26','REF00061','POLEA LISA GRANDE 315-415-515 VITO VIANO TOURET MARCA INA (OE GERMANY)','A6.2'),
- ('27','MOT00246','POLEA ACANALADA 308 315-415-515 VITO VIANO','A6.3'),
- ('28','RIF00016','CORREA 6PK 2215 315-415-515 (CONTINENTAL)','A15.3'),
- ('29','MOT00160','ENFRIADOR DE ACEITE 315-415-515 COMPLETO (OEM)','A19.2'),
- ('30','MOT00268','BOMBA DE ACEITE OM651( OE GERMANY)','A11.2'),
- ('31','MOT00031','RADIADOR MOTOR 315-415-515 NET MOTOR (OEM)','A22.1'),
- ('32','REF00040','MANGUERA SUPERIOR RADIADOR( ENTRADA METALICO) 315-415-515','A6.1'),
- ('33','REF00073','DEPOSITO DE EXPANSION 315-415-515 (TRUCKTEC)','A9.1'),
- ('34','FRE00081','DISCO FRENO DELANTERO 315-415-515-316-416-516','A19.1'),
- ('35','EMB00010','BOMBA PEDAL EMBRAGUE 315-415-515 (MEYLE)','A5.4'),
- ('36','FIL00015','FILTRO ACEITE 313-413 MAHLE','A3.2'),
- ('37','FIL00034','FILTRO COMBUSTIBLE 313-413 WIX','A3.1'),
- ('38','FIL00050','FILTRO DE AIRE 313 413 (MEYLE)','A1.1'),
- ('39','TUR00010','VALVULA REGULADORA PRESION TURBO 313 (ETG)','A5.2'),
- ('40','MOT00124','BOMBA DE AGUA 313 413 VITO VIANO OM646 (MEYLE)','A4.3'),
- ('41','MOT00270','TERMOSTATO 313 413 (VALEO)','A4.1'),
- ('42','REF00032','VISCOSO 313 413 (ALEMAN)','A3.3'),
- ('43','REF00003','TENSOR DE CORREA 311-308-313-411-413 VITO VANO (OE GERMANY)','A5.1'),
- ('44','MOT00245','MANGUERA RETORNO COMBUSTIBLE 313-314 (BBR)','A4.2');
--- Detener toda la actualización si un repuesto cambió de identidad.
-do $$begin
- if (select count(*) from torakku_sandra_locations)<>46 or exists(
-  select 1 from torakku_sandra_locations u left join public.products p on p.id=u.product_id
+-- Ubicaciones de Sandra. Solo cambia ubicación: conserva precios y cantidades.
+-- DELSA conserva DR5171 (foto 8896); OM651 conserva MOT00351.
+-- Un único bloque: no requiere tablas temporales ni estado de otra consulta.
+do $warehouse_locations$
+declare
+ mapping jsonb := $warehouse_data$
+[
+ {"product_id": "0", "expected_code": "17959", "expected_name": "BOMBA AGUA ACTROS C/ RETAR FEBI", "location": "A31.1"},
+ {"product_id": "1", "expected_code": "9978", "expected_name": "TENSOR CORREA ACTROS POLEA METALICA (INPART)", "location": "A31.2"},
+ {"product_id": "2", "expected_code": "25200", "expected_name": "REPARACION RETARDADOR ACTROS VR 115HV MEMBRANA ( IMPART)", "location": "A38.1"},
+ {"product_id": "3", "expected_code": "25220", "expected_name": "REPARACION RETARDADOR ACTROS VOIT 115 SELLOS (DPH )", "location": "A38.2"},
+ {"product_id": "4", "expected_code": "7937", "expected_name": "JUEGO DE EMPAQUETADURA MP2 ACTROS OM 501 LA COMPLETO ( DPH)", "location": "A26.1"},
+ {"product_id": "5", "expected_code": "24934", "expected_name": "SOPORTE MOTOR DELANTERO Y TRASERO ACTROS DE FIERRO", "location": "A30.2"},
+ {"product_id": "6", "expected_code": "2861", "expected_name": "CILINDRO EMBRAGUE ACTROS HOYO GRANDE (SAMPA)", "location": "A39.1"},
+ {"product_id": "7", "expected_code": "21863", "expected_name": "SERVO EMBRAGUE ACTROS PENTOSIN (FEBI)", "location": "A27.2"},
+ {"product_id": "8", "expected_code": "20267", "expected_name": "SERVO EMBRAGUE ACTROS PENTOSIN (MAY)", "location": "A27.1"},
+ {"product_id": "9", "expected_code": "20245", "expected_name": "VALVULA PROTECTORA 6 VIAS CON ENCHUFE ELEC ( MAY)", "location": "A39.2"},
+ {"product_id": "10", "expected_code": "21950", "expected_name": "TERMOSTATO 83 GRADOS ACTROS (FEBI)", "location": "A38.3"},
+ {"product_id": "11", "expected_code": "24101", "expected_name": "FILTRO DE ACEITE ACTROS MP 1-2-3 (ALCO)", "location": "A35.1"},
+ {"product_id": "12", "expected_code": "24100", "expected_name": "FILTRO PETROLEO ACTROS MP1-2-3 OM541/AXOR OM457 OM460", "location": "A34.1"},
+ {"product_id": "13", "expected_code": "24129", "expected_name": "FILTRO RACOR ACTROS LARGO R90MER( ALCO)", "location": "A30.1"},
+ {"product_id": "50", "expected_code": "DR5171", "expected_name": "FILTRO DE AIRE ACTROS ( DELSA)", "location": "A25.1"},
+ {"product_id": "14", "expected_code": "23678", "expected_name": "FILTRO SECADOR AIRE ADBLUE MERCEDES/VOLVO", "location": "A31.3"},
+ {"product_id": "15", "expected_code": "FIL00041", "expected_name": "FILTRO DE ACEITE 315-415-515 (TOURER OM651) MEYLE", "location": "A14.2"},
+ {"product_id": "16", "expected_code": "FIL00042", "expected_name": "FILTRO-COMBUSTIBLE 315-415-515 VITO-VIANO-TOUNER CON MOTOR OM651(BOSCH)", "location": "A14.1"},
+ {"product_id": "17", "expected_code": "FIL00039", "expected_name": "FILTRO DE AIRE 315-415-515 (MEYLE)", "location": "A10.1"},
+ {"product_id": "18", "expected_code": "FIL00027", "expected_name": "FILTRO POLEN 315-415-515 (MEYLE)", "location": "A9.2"},
+ {"product_id": "19", "expected_code": "MOT00140", "expected_name": "VALVULA CONVERTIDORA DE PRESION TURBO 315-415-515 (FAE)", "location": "A5.3"},
+ {"product_id": "20", "expected_code": "MOT00402", "expected_name": "BOMBA DE AGUA 315-415-515 POLEA LISA ALEMANA (MEYLE)", "location": "A18.1"},
+ {"product_id": "21", "expected_code": "MOT00351", "expected_name": "EMPAQUETADURA MOTOR COMPLETOCM651 315-415-515 VITO VIANO TOURET (CICCARELLI)", "location": "A11.3"},
+ {"product_id": "22", "expected_code": "REF00012", "expected_name": "TERMOSTATO 315-415-515 (BROALAU)", "location": "A11.1"},
+ {"product_id": "23", "expected_code": "REF00065", "expected_name": "TERMOSTATO 315-415-515 VITO W639 TOURER (MEYLE)", "location": "A18.2"},
+ {"product_id": "24", "expected_code": "REF00067", "expected_name": "ASPA VENTILADOR COMPLETA (BORGWARNER)", "location": "A15.1"},
+ {"product_id": "25", "expected_code": "MOT00278", "expected_name": "TENSOR CORREA 315-415-515 MARCA (OE GERMANY)", "location": "A15.2"},
+ {"product_id": "26", "expected_code": "REF00061", "expected_name": "POLEA LISA GRANDE 315-415-515 VITO VIANO TOURET MARCA INA (OE GERMANY)", "location": "A6.2"},
+ {"product_id": "27", "expected_code": "MOT00246", "expected_name": "POLEA ACANALADA 308 315-415-515 VITO VIANO", "location": "A6.3"},
+ {"product_id": "28", "expected_code": "RIF00016", "expected_name": "CORREA 6PK 2215 315-415-515 (CONTINENTAL)", "location": "A15.3"},
+ {"product_id": "29", "expected_code": "MOT00160", "expected_name": "ENFRIADOR DE ACEITE 315-415-515 COMPLETO (OEM)", "location": "A19.2"},
+ {"product_id": "30", "expected_code": "MOT00268", "expected_name": "BOMBA DE ACEITE OM651( OE GERMANY)", "location": "A11.2"},
+ {"product_id": "31", "expected_code": "MOT00031", "expected_name": "RADIADOR MOTOR 315-415-515 NET MOTOR (OEM)", "location": "A22.1"},
+ {"product_id": "32", "expected_code": "REF00040", "expected_name": "MANGUERA SUPERIOR RADIADOR( ENTRADA METALICO) 315-415-515", "location": "A6.1"},
+ {"product_id": "33", "expected_code": "REF00073", "expected_name": "DEPOSITO DE EXPANSION 315-415-515 (TRUCKTEC)", "location": "A9.1"},
+ {"product_id": "34", "expected_code": "FRE00081", "expected_name": "DISCO FRENO DELANTERO 315-415-515-316-416-516", "location": "A19.1"},
+ {"product_id": "35", "expected_code": "EMB00010", "expected_name": "BOMBA PEDAL EMBRAGUE 315-415-515 (MEYLE)", "location": "A5.4"},
+ {"product_id": "36", "expected_code": "FIL00015", "expected_name": "FILTRO ACEITE 313-413 MAHLE", "location": "A3.2"},
+ {"product_id": "37", "expected_code": "FIL00034", "expected_name": "FILTRO COMBUSTIBLE 313-413 WIX", "location": "A3.1"},
+ {"product_id": "38", "expected_code": "FIL00050", "expected_name": "FILTRO DE AIRE 313 413 (MEYLE)", "location": "A1.1"},
+ {"product_id": "39", "expected_code": "TUR00010", "expected_name": "VALVULA REGULADORA PRESION TURBO 313 (ETG)", "location": "A5.2"},
+ {"product_id": "40", "expected_code": "MOT00124", "expected_name": "BOMBA DE AGUA 313 413 VITO VIANO OM646 (MEYLE)", "location": "A4.3"},
+ {"product_id": "41", "expected_code": "MOT00270", "expected_name": "TERMOSTATO 313 413 (VALEO)", "location": "A4.1"},
+ {"product_id": "42", "expected_code": "REF00032", "expected_name": "VISCOSO 313 413 (ALEMAN)", "location": "A3.3"},
+ {"product_id": "43", "expected_code": "REF00003", "expected_name": "TENSOR DE CORREA 311-308-313-411-413 VITO VANO (OE GERMANY)", "location": "A5.1"},
+ {"product_id": "44", "expected_code": "MOT00245", "expected_name": "MANGUERA RETORNO COMBUSTIBLE 313-314 (BBR)", "location": "A4.2"}
+]
+$warehouse_data$::jsonb;
+begin
+ if jsonb_array_length(mapping)<>46 or exists(
+  select 1 from jsonb_to_recordset(mapping) as u(product_id text,expected_code text,expected_name text,location text)
+  left join public.products p on p.id=u.product_id
   where p.id is null or trim(p.code)<>u.expected_code or regexp_replace(trim(p.name),'\s+',' ','g')<>u.expected_name
  ) then raise exception 'Un repuesto cambió de código o nombre. No se aplicó ninguna ubicación; revisar antes de continuar.';end if;
-end;$$;
-update public.products p set location=u.location,
+ update public.products p set location=u.location,
  source_data=jsonb_set(coalesce(p.source_data,'{}'::jsonb),'{ubicacion}',to_jsonb(u.location),true)
-from torakku_sandra_locations u where p.id=u.product_id
- and (p.location is distinct from u.location or p.source_data->>'ubicacion' is distinct from u.location);
-select p.code as codigo,p.name as repuesto,p.location as ubicacion
-from public.products p join torakku_sandra_locations u on u.product_id=p.id order by p.location,p.code;
-commit;
+ from jsonb_to_recordset(mapping) as u(product_id text,expected_code text,expected_name text,location text)
+ where p.id=u.product_id and (p.location is distinct from u.location or p.source_data->>'ubicacion' is distinct from u.location);
+ raise notice '46 ubicaciones verificadas. Cantidades y precios conservados.';
+end;
+$warehouse_locations$;
