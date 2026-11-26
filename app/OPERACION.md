@@ -7,7 +7,7 @@
 3. En Authentication, configurar Site URL `https://torakku.cl` y Redirect URLs `https://torakku.cl/gestion` y `https://torakku-2026.vercel.app/gestion`. Usar un proveedor SMTP propio y probar una recuperación real con el titular de la cuenta; el correo incorporado de Supabase tiene restricciones.
 4. Desactivar nuevos registros públicos de usuarios, dejar habilitado TOTP y establecer una contraseña mínima de 12 caracteres. Revisar límites de autenticación y Security Advisor en Supabase. Estos ajustes del panel no se cambian desde el navegador del catálogo.
 5. Ingresar con la cuenta autorizada. Probar clientes, PDF y caja con registros identificados como prueba. En caja, corregir mediante **Anular**, nunca borrar el original.
-6. Activar el segundo factor desde **Mi cuenta → Seguridad** con el titular presente. La clave y el QR solo se muestran durante la configuración; guardarlos en un lugar seguro. Al verificarse el factor, los permisos SQL también exigen una sesión `aal2`.
+6. Ejecutar `supabase/migrations/202611260005_password_only_access.sql` para retirar factores antiguos de los usuarios de Torakku. El ingreso usa correo y contraseña. No cambia el segundo factor de la cuenta del panel Supabase. Los respaldos se descargan desde **Mi cuenta → Respaldos**.
 
 ## Cuentas individuales
 
@@ -23,7 +23,7 @@ Comprobar que se insertó una fila. Repetir para Carlos. Ambos son administrador
 
 ## Respaldo
 
-**Mi cuenta → Seguridad → Descargar respaldo completo** genera un ZIP de datos y archivos con SHA-256. El botón no programa copias automáticas. Para más de 350 MB, usar el script del equipo administrador.
+**Mi cuenta → Respaldos → Descargar respaldo completo** genera un ZIP de datos y archivos con SHA-256. El botón no programa copias automáticas. Para más de 350 MB, usar el script del equipo administrador.
 
 ```powershell
 python app/scripts/backup-business.py

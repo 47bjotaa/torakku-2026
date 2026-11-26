@@ -67,11 +67,8 @@ await assert.rejects(()=>db.exec('delete from public.audit_events'),/permission 
 await db.exec('reset role;');
 await db.query("insert into auth.mfa_factors values($1,'verified')",[staff]);
 await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`);
-assert.equal((await db.query('select * from public.products')).rows.length,0)
-await assert.rejects(()=>db.query('select public.business_backup_snapshot()'),/no autorizado/);
-await assert.rejects(()=>db.query('select public.record_cash_movement($1,$2,$3)',[request,'Venta prueba',5000]),/no autorizado/);
-await db.exec(`set request.jwt.claims='{"aal":"aal2"}';`);
 assert.equal((await db.query('select * from public.products')).rows.length,1);
+assert.equal((await db.query('select public.torakku_security_version() as version')).rows[0].version,5);
 await db.exec(`set request.jwt.claim.sub='${other}';`)
 assert.equal((await db.query('select * from public.products')).rows.length,0)
 await assert.rejects(()=>db.query('select public.business_backup_snapshot()'),/no autorizado/)

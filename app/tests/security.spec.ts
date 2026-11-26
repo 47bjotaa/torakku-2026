@@ -81,7 +81,7 @@ for(const filename of ['Ot.html','OT para Imprimir.html','informe tecnico.html',
  })
 }
 
-test('MFA exige el código antes de cargar la administración',async({page})=>{
- const {calls}=await backend(page,{mfa:true});await login(page);await expect(page.getByRole('heading',{name:'Verifica tu ingreso'})).toBeVisible();expect(calls.some(c=>c.name==='torakku_security_version')).toBe(false)
- await page.getByLabel('Código de tu aplicación',{exact:true}).fill('123456');await page.getByRole('button',{name:'Verificar',exact:true}).click();await expect(page.getByRole('button',{name:'Mi cuenta',exact:true})).toBeVisible();expect(calls.some(c=>c.name==='torakku_security_version')).toBe(true)
+test('ingreso con correo y contraseña sin pedir QR ni códigos',async({page})=>{
+ await backend(page,{mfa:true});await login(page);await expect(page.getByRole('button',{name:'Mi cuenta',exact:true})).toBeVisible();await expect(page.getByLabel('Código de tu aplicación',{exact:true})).toHaveCount(0)
+ await page.getByRole('button',{name:'Mi cuenta',exact:true}).click();await expect(page.getByRole('button',{name:'Descargar respaldo completo'})).toBeVisible();await expect(page.getByRole('button',{name:'Activar segundo factor'})).toHaveCount(0)
 })

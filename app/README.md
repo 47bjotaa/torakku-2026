@@ -72,7 +72,7 @@ Los datos y los documentos antiguos de navegador permanecen en el equipo. La nue
 
 ## Seguridad y respaldos
 
-Consultar [OPERACION.md](OPERACION.md) para el SQL incremental, recuperación, cuentas individuales, MFA y copias de seguridad. La administración exige la versión de seguridad 4 antes de cargar los datos. Las pruebas de navegador interceptan las APIs y no escriben en producción.
+Consultar [OPERACION.md](OPERACION.md) para el SQL incremental, recuperación, cuentas individuales y copias de seguridad. La administración requiere una base actualizada; la migración 005 deja el acceso con correo y contraseña. Las pruebas de navegador interceptan las APIs y no escriben en producción.
 
 Las plantillas usan una copia local de html2pdf.js fijada por package-lock.json. Sus scripts y manejadores originales se autorizan con hashes CSP en vercel.json; modificar una plantilla requiere actualizar sus hashes y pasar las cuatro pruebas de descarga PDF. Se conserva su formato.
 
