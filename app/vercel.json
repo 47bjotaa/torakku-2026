@@ -115,6 +115,32 @@
           "value": "private, no-store"
         }
       ]
+    },
+    {
+      "source": "/plantillas/informe%20tecnico.html",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self' 'unsafe-hashes' 'sha256-29vmhwoVYflsZVQKP+pMZ/FWqq+zYwW0sVg7J/+J2xk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/plantillas/OT%20para%20Imprimir.html",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self' 'unsafe-hashes' 'sha256-B6xB2+ToKpHrknC7EcEoUDCcRjxNODNYTphoquIgQYw=' 'sha256-E03Rh5PpgBZL19mDl9369SzZkVXbfP+JnRaq4wlt4SQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
     }
   ],
   "trailingSlash": false
