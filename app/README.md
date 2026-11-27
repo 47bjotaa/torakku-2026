@@ -83,3 +83,11 @@ El exportador Excel genera OOXML con texto escapado, fórmulas controladas y res
 El botón de sol/luna alterna claro y oscuro tanto en catálogo como en gestión. La preferencia se guarda localmente en `torakku-theme` y se aplica antes de pintar la página con `theme-init.js`. No altera preferencias de otros usuarios ni cambia las plantillas de papel. Las etiquetas de stock diferencian existencias, cero y conteo pendiente; la ubicación lleva un pin azul.
 
 Las plantillas y el motor PDF se sirven también con `npm run dev`. El servidor local usa una lista explícita de recursos permitidos y mantiene excluido el archivo privado de clientes. `node scripts/check-dev-assets.mjs` verifica estas rutas sobre un servidor de desarrollo real.
+
+## Orden de trabajo vinculada al cliente
+
+En Documentos → Crear orden, elegir un cliente o crearlo antes de completar la plantilla original. El nombre queda asociado al contacto y se precargan RUT, teléfono, patente y fecha de Chile. Escribir número de orden y completar los trabajos. Guardar en el sistema genera el PDF y lo registra en `client-documents` privado mediante `register_documents`, con `customer_id` y carpeta del año/mes actuales. No requiere una migración adicional ni cambia los otros tres formatos.
+
+Descargar PDF sigue disponible. Un guardado confirmado se muestra con Ver en Clientes. Al editar y volver a guardar se conserva otro PDF; los anteriores no se sobrescriben. Los borradores solo viven en la pestaña hasta guardarlos: la navegación avisa antes de descartarlos. No generan ventas ni modifican stock o caja.
+
+Clientes actualiza el archivo al volver a la ventana y cada 30 segundos. Las URL firmadas se reutilizan y renuevan cada 20 minutos. Carlos necesita conexión y una cuenta autorizada para abrir los documentos. La plantilla intercambia el PDF con su iframe padre del mismo origen, con sesión y petición verificadas; nunca recibe credenciales de Supabase. Solo la plantilla OT permite ser enmarcada por el propio sitio; las demás rutas mantienen la restricción correspondiente.

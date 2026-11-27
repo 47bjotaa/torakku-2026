@@ -4,7 +4,8 @@ import {unzipSync,strFromU8} from 'fflate'
 const uid='00000000-0000-0000-0000-000000000001'
 const user={id:uid,aud:'authenticated',role:'authenticated',email:'prueba@example.com',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{},factors:[]}
 const token=(aal='aal1')=>['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:uid,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000),aal,amr:[{method:'password',timestamp:Math.floor(Date.now()/1000)}]})).toString('base64url'),'test-signature'].join('.')
-async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialStock=null as number|null}={}){
+type DocumentStore={customers:Record<string,unknown>[];documents:Record<string,unknown>[];uploads:number;failOnce:boolean}
+async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialStock=null as number|null,documents=undefined as DocumentStore|undefined}={}){
  let assurance='aal1'
  const activeUser={...user,factors:mfa?[{id:'10000000-0000-0000-0000-000000000001',factor_type:'totp',status:'verified',friendly_name:'Prueba MFA',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z'}]:[]}
  const calls:{name:string;body:Record<string,unknown>}[]=[],movements:Record<string,unknown>[]=[]
@@ -25,6 +26,12 @@ async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialSto
   if(url.pathname==='/rest/v1/staff_members')return reply({user_id:uid})
   if(url.pathname==='/rest/v1/document_purge_jobs')return reply([],200,{'content-range':'*/0'})
   if(url.pathname==='/rest/v1/catalog_products')return reply([{id:'public-part',name:'Bomba de agua de prueba',code:'17959',models:['Actros'],image:'',price:251924}])
+  if(documents){
+   if(url.pathname==='/rest/v1/customers')return reply(documents.customers)
+   if(url.pathname==='/rest/v1/documents')return reply(documents.documents)
+   if(url.pathname.startsWith('/storage/v1/object/sign/'))return reply(request.postDataJSON().paths.map((path:string)=>({path,signedURL:'/object/sign/client-documents/'+path+'?token=test'})))
+   if(url.pathname.startsWith('/storage/v1/object/client-documents/')&&request.method()==='POST'){documents.uploads++;return reply({Key:'client-documents/test.pdf'})}
+  }
   if(url.pathname==='/rest/v1/products')return reply(parts?[partRecord]:[])
   if(url.pathname==='/rest/v1/product_stock_movements')return reply([...stockHistory].reverse())
   if(url.pathname==='/rest/v1/cash_movements')return reply(movements)
@@ -37,6 +44,13 @@ async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialSto
     if(next<0)return reply({message:'No hay stock suficiente'},400)
     partRecord.stock=next;partRecord.version='00000000-0000-0000-0000-'+String(stockSequence++).padStart(12,'0');stockHistory.push({id:String(stockSequence),kind,quantity,before_stock:before,after_stock:next,created_at:new Date().toISOString()});const result={stock:next,version:partRecord.version};stockRequests.set(requestId,result);return reply(result)
    }
+   if(documents&&name==='register_documents'){
+    const rows=body.p_documents as Record<string,unknown>[]
+    for(const row of rows)if(!documents.documents.some(d=>d.id===row.id))documents.documents.push({...row,deleted_at:null})
+    if(documents.failOnce){documents.failOnce=false;return reply({message:'Respuesta perdida tras guardar'},500)}
+    return reply(null)
+   }
+   if(documents&&name==='save_customers'){for(const row of body.p_changes as Record<string,unknown>[])documents.customers.push({...row,version:'test-version',created_at:new Date().toISOString()});return reply({})}
    if(name==='save_products')return reply({'test-part':'00000000-0000-0000-0000-000000000008'})
    if(name==='torakku_security_version')return upgraded?reply(4):reply({message:'missing'},404)
    if(name==='business_backup_snapshot')return reply({schema_version:4,created_at:new Date().toISOString(),objects:[],products:[],catalog_products:[],customers:[],documents:[],cash_movements:[],audit_events:[],document_purge_jobs:[],staff_members:[]})
@@ -128,4 +142,40 @@ test('catálogo permite cambiar el tema y usarlo en el ingreso móvil',async({pa
 })
 test('stock cero se identifica por cantidad e icono además del color',async({page})=>{
  await backend(page,{parts:true,initialStock:0});await login(page);await page.locator('nav').getByRole('button',{name:'Repuestos',exact:true}).click();await expect(page.locator('.inventory-badge.stock-empty')).toContainText('0');await expect(page.locator('.inventory-badge.stock-empty svg')).toHaveCount(1)
+})
+
+
+test('orden se guarda por cliente, reintenta sin duplicar y otro equipo la consulta',async({page,browser},testInfo)=>{
+ test.setTimeout(90000)
+ const documents:DocumentStore={customers:[{id:101,name:'Transportes Prueba',rut:'12.345.678-5',phone:'+56912345678',plate:'ABCD12',version:'test-version'}],documents:[],uploads:0,failOnce:true}
+ const {calls}=await backend(page,{documents});await login(page)
+ const context=await browser.newContext(),carlos=await context.newPage();await carlos.clock.install();await backend(carlos,{documents});await login(carlos);await carlos.locator('nav').getByRole('button',{name:'Clientes',exact:true}).click();await carlos.getByLabel('Buscar',{exact:true}).fill('Transportes Prueba');await expect(carlos.getByRole('link',{name:/OT_OT-77/})).toHaveCount(0)
+ await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click();await page.getByRole('button',{name:'Crear orden',exact:true}).click()
+ await page.getByRole('button',{name:/Transportes Prueba/}).click()
+ const form=page.frameLocator('iframe[title="Plantilla de orden de trabajo"]')
+ await expect(form.getByLabel('Nombre Cliente',{exact:true})).toHaveValue('Transportes Prueba')
+ await expect(form.getByLabel('Nombre Cliente',{exact:true})).toHaveAttribute('readonly','')
+ await expect(form.getByLabel('RUT',{exact:true})).toHaveValue('12.345.678-5')
+ await form.getByLabel('Número de orden').fill('OT-77')
+ await form.locator('#obs-textarea').fill('Revisión de prueba para Carlos.')
+ await page.getByRole('button',{name:'Volver a documentos'}).click();await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('button',{name:'Seguir editando'}).click();await expect(form.locator('#obs-textarea')).toHaveValue('Revisión de prueba para Carlos.')
+ await page.getByRole('button',{name:'Guardar en el sistema',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Reintenta sin cerrar')
+ expect(documents.documents).toHaveLength(1);expect(documents.uploads).toBe(1)
+ await page.getByRole('button',{name:'Guardar en el sistema',exact:true}).click();await expect(page.getByRole('status')).toContainText('Guardado en Clientes')
+ expect(documents.documents).toHaveLength(1);expect(documents.uploads).toBe(1)
+ const saves=calls.filter(c=>c.name==='register_documents');expect(saves).toHaveLength(2);expect(saves[0].body).toEqual(saves[1].body)
+ expect(documents.documents[0]).toMatchObject({customer_id:101,customer_name:'Transportes Prueba',filename:'OT_OT-77.pdf'})
+ const downloading=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar PDF',exact:true}).click();const download=await downloading,path=testInfo.outputPath('orden-integrada.pdf');await download.saveAs(path);expect((await readFile(path)).subarray(0,5).toString()).toBe('%PDF-')
+ await page.screenshot({path:testInfo.outputPath('orden-guardada.png'),fullPage:true,animations:'disabled'})
+ await carlos.clock.fastForward(31000);await expect(carlos.getByRole('link',{name:/OT_OT-77/})).toBeVisible()
+ await page.getByRole('button',{name:'Ver en Clientes',exact:true}).click();await expect(page.getByRole('link',{name:/OT_OT-77/})).toBeVisible()
+ await context.close()
+})
+
+test('orden permite crear el cliente antes de completar la plantilla',async({page})=>{
+ const documents:DocumentStore={customers:[],documents:[],uploads:0,failOnce:false};const {calls}=await backend(page,{documents});await login(page)
+ await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click();await page.getByRole('button',{name:'Crear orden',exact:true}).click();await page.getByRole('button',{name:'Nuevo cliente',exact:true}).click()
+ await page.getByLabel('Cliente o empresa',{exact:true}).fill('Nuevo transporte');await page.getByLabel('RUT',{exact:true}).fill('1-9');await page.getByRole('button',{name:'Crear cliente y continuar',exact:true}).click()
+ await expect(page.frameLocator('iframe').getByLabel('Nombre Cliente',{exact:true})).toHaveValue('Nuevo transporte')
+ expect(calls.filter(c=>c.name==='save_customers')).toHaveLength(1);expect(documents.customers).toHaveLength(1)
 })

@@ -333,7 +333,7 @@
     <div class="page-container" id="orden-de-trabajo">
         
         <div class="header-section">
-            <div class="ot-box"><span>OT N°</span><input type="text" value="" id="ot-number"></div>
+            <div class="ot-box"><span>OT N°</span><input type="text" value="" id="ot-number" aria-label="Número de orden"></div>
             <div class="document-title">TORA<span class="red-k">KK</span>U</div>
             <div class="document-subtitle">Servicios Electromecánicos Integrales</div>
         </div>
@@ -345,18 +345,18 @@
                 <col style="width: 20%;">
                 <col style="width: 30%;">
             </colgroup>
-            <tr><th class="label">Nombre Cliente</th><td colspan="3"><input type="text"></td></tr>
+            <tr><th class="label">Nombre Cliente</th><td colspan="3"><input id="client-name" aria-label="Nombre Cliente" type="text"></td></tr>
             <tr>
-                <th class="label">Teléfono</th><td><input type="text" oninput="this.value = this.value.replace(/[^0-9+]/g, '')"></td> 
+                <th class="label">Teléfono</th><td><input id="client-phone" aria-label="Teléfono" type="text" oninput="this.value = this.value.replace(/[^0-9+]/g, '')"></td>
                 <th class="label">Modelo</th><td><input type="text"></td>
             </tr>
             <tr>
-                <th class="label">RUT</th><td><input type="text" oninput="let v = this.value.replace(/[^0-9kK]/g, ''); if(v.length > 9) v = v.substring(0,9); if(v.length > 1) { let dv = v.slice(-1).toUpperCase(); let body = v.slice(0, -1); this.value = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + dv; } else { this.value = v.toUpperCase(); }"></td>
+                <th class="label">RUT</th><td><input id="client-rut" aria-label="RUT" type="text" oninput="let v = this.value.replace(/[^0-9kK]/g, ''); if(v.length > 9) v = v.substring(0,9); if(v.length > 1) { let dv = v.slice(-1).toUpperCase(); let body = v.slice(0, -1); this.value = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + dv; } else { this.value = v.toUpperCase(); }"></td>
                 <th class="label">Marca</th><td><input type="text"></td>
             </tr>
             <tr>
-                <th class="label">Fecha Ingreso</th><td><input type="text" placeholder="DD/MM/AAAA" oninput="let v = this.value.replace(/\D/g,''); if(v.length > 8) v = v.slice(0,8); if(v.length > 4) { this.value = v.slice(0,2) + '/' + v.slice(2,4) + '/' + v.slice(4); } else if(v.length > 2) { this.value = v.slice(0,2) + '/' + v.slice(2); } else { this.value = v; }"></td>
-                <th class="label">Patente</th><td><input type="text"></td>
+                <th class="label">Fecha Ingreso</th><td><input id="entry-date" aria-label="Fecha Ingreso" type="text" placeholder="DD/MM/AAAA" oninput="let v = this.value.replace(/\D/g,''); if(v.length > 8) v = v.slice(0,8); if(v.length > 4) { this.value = v.slice(0,2) + '/' + v.slice(2,4) + '/' + v.slice(4); } else if(v.length > 2) { this.value = v.slice(0,2) + '/' + v.slice(2); } else { this.value = v; }"></td>
+                <th class="label">Patente</th><td><input id="client-plate" aria-label="Patente" type="text"></td>
             </tr>
             <tr>
                 <th class="label">Fecha Salida</th><td><input type="text" placeholder="DD/MM/AAAA" oninput="let v = this.value.replace(/\D/g,''); if(v.length > 8) v = v.slice(0,8); if(v.length > 4) { this.value = v.slice(0,2) + '/' + v.slice(2,4) + '/' + v.slice(4); } else if(v.length > 2) { this.value = v.slice(0,2) + '/' + v.slice(2); } else { this.value = v; }"></td>
@@ -465,7 +465,7 @@
         // ==============================================================
         // MOTOR DE CÁLCULO DINÁMICO DE ESPACIO (Para evitar saltos feos)
         // ==============================================================
-        document.getElementById('download-btn').addEventListener('click', function() {
+        async function generateOrderPDF(asBlob) {
             const element = document.getElementById('orden-de-trabajo');
             const btnAdd = document.getElementById('btn-add-row');
             const deletes = document.querySelectorAll('.btn-delete');
@@ -713,7 +713,11 @@
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
 
-            html2pdf().from(element).set(options).save().then(() => {
+            try {
+                const worker = html2pdf().from(element).set(options);
+                if (asBlob) return await worker.outputPdf('blob');
+                await worker.save();
+            } finally {
                 // Restauración de la vista web
                 wrapper.remove();
                 tituloTrabajos.style.display = 'block';
@@ -721,8 +725,53 @@
                 bloqueObs.style.display = 'block';
                 btnAdd.style.display = 'block';
                 deletes.forEach(btn => btn.style.display = ''); 
-            });
+            }
+        }
+        let generating = false;
+        document.getElementById('download-btn').addEventListener('click', async () => {
+            if (generating) return;
+            generating = true;
+            try { await generateOrderPDF(false); }
+            catch { alert('No se pudo generar el PDF. Tus datos siguen en la plantilla.'); }
+            finally { generating = false; }
         });
+        // La plantilla solo intercambia el PDF con su página de gestión del mismo origen.
+        const integrated = new URLSearchParams(location.search).get('integrated') === '1' && parent !== window;
+        let session = '';
+        const send = (data, transfer = []) => parent.postMessage({ ...data, session }, location.origin, transfer);
+        if (integrated) {
+            document.querySelector('.no-print-area').style.display = 'none';
+            document.addEventListener('input', () => { if (session && !generating) send({type:'torakku-order-dirty'}); });
+            document.addEventListener('click', event => {
+                if (session && !generating && event.target.closest('#btn-add-row, .btn-delete')) send({type:'torakku-order-dirty'});
+            });
+            window.addEventListener('message', async event => {
+                if (event.origin !== location.origin || event.source !== parent) return;
+                const data = event.data;
+                if (!data || typeof data !== 'object') return;
+                if (data.type === 'torakku-order-init' && !session && typeof data.session === 'string') {
+                    session = data.session;
+                    const customer = data.customer || {};
+                    for (const [id, value] of Object.entries({'client-name':customer.name,'client-phone':customer.phone,'client-rut':customer.rut,'client-plate':customer.plate,'entry-date':data.date})) {
+                        const input = document.getElementById(id);
+                        input.value = typeof value === 'string' ? value.slice(0,180) : '';
+                    }
+                    document.getElementById('client-name').readOnly = true;
+                    send({type:'torakku-order-ready'});
+                }
+                if (data.type !== 'torakku-order-pdf' || data.session !== session || !session || typeof data.requestId !== 'string' || generating) return;
+                generating = true;
+                try {
+                    const number = document.getElementById('ot-number').value.trim();
+                    if (!number) throw new Error('Escribe el número de la orden antes de generar el PDF.');
+                    const blob = await generateOrderPDF(true);
+                    const bytes = await blob.arrayBuffer();
+                    send({type:'torakku-order-result',requestId:data.requestId,filename:'OT_'+number.replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,60)+'.pdf',bytes},[bytes]);
+                } catch (error) {
+                    send({type:'torakku-order-error',requestId:data.requestId,message:error.message || 'No se pudo generar el PDF.'});
+                } finally { generating = false; }
+            });
+        }
     </script>
 </body>
 </html>

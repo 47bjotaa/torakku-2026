@@ -1,24 +1,26 @@
 import {useEffect,useRef,useState} from 'react'
 import {supabase} from './lib/supabase'
 import {archivePeriod,chileDate} from './archiveDates'
-type CloudDocument={id:string;customer_name:string;filename:string;storage_path:string;document_date:string;deleted_at:string|null}
-type ArchiveFile={id:string;year:string;month:number;client:string;filename:string;url:string;path:string;deleted:boolean}
+type CloudDocument={id:string;customer_name:string;customer_id:number|null;filename:string;storage_path:string;document_date:string;deleted_at:string|null}
+type ArchiveFile={id:string;year:string;month:number;client:string;customerId?:number;filename:string;url:string;path:string;deleted:boolean}
 type Uploaded={id:string;customer_name:string;customer_id?:number;filename:string;storage_path:string;document_date:string}
 export function useClientArchive(){
  const[files,setFiles]=useState<ArchiveFile[]>([]),[ready,setReady]=useState(false),[error,setError]=useState(''),[currentDate,setCurrentDate]=useState(chileDate),[pendingPurges,setPendingPurges]=useState(0)
  const pending=useRef<{key:string;rows:Uploaded[];uploaded:Set<string>}|null>(null),writing=useRef(false),generation=useRef(0)
+ const signedCache=useRef<{key:string;urls:Record<string,string>;at:number}>({key:"",urls:{},at:0})
  async function refresh(){
   if(!supabase)throw new Error('Falta configurar Supabase.')
   const current=++generation.current,rows:CloudDocument[]=[]
-  for(let offset=0;;offset+=500){const result=await supabase.from('documents').select('id,customer_name,filename,storage_path,document_date,deleted_at').order('id').range(offset,offset+499);if(result.error)throw new Error('No se pudieron cargar los documentos.');rows.push(...result.data as CloudDocument[]);if(result.data.length<500)break}
-  const urls:Record<string,string>={}
-  for(let offset=0;offset<rows.length;offset+=100){const signed=await supabase.storage.from('client-documents').createSignedUrls(rows.slice(offset,offset+100).map(r=>r.storage_path),3600);if(signed.error)throw new Error('No se pudieron abrir los documentos privados.');for(const entry of signed.data??[])if(entry.path&&entry.signedUrl)urls[entry.path]=entry.signedUrl}
+  for(let offset=0;;offset+=500){const result=await supabase.from('documents').select('id,customer_name,customer_id,filename,storage_path,document_date,deleted_at').order('id').range(offset,offset+499);if(result.error)throw new Error('No se pudieron cargar los documentos.');rows.push(...result.data as CloudDocument[]);if(result.data.length<500)break}
+  const key=JSON.stringify(rows.map(r=>r.storage_path)),reuse=signedCache.current.key===key&&Date.now()-signedCache.current.at<1200000
+  const urls:Record<string,string>=reuse?signedCache.current.urls:{}
+  for(let offset=0;!reuse&&offset<rows.length;offset+=100){const signed=await supabase.storage.from('client-documents').createSignedUrls(rows.slice(offset,offset+100).map(r=>r.storage_path),3600);if(signed.error)throw new Error('No se pudieron abrir los documentos privados.');for(const entry of signed.data??[])if(entry.path&&entry.signedUrl)urls[entry.path]=entry.signedUrl}
   const jobs=await supabase.from('document_purge_jobs').select('id',{count:'exact',head:true})
   if(jobs.error)throw new Error('Falta aplicar la actualización de seguridad en Supabase.')
   if(current!==generation.current)return
-  setPendingPurges(jobs.count??0);setFiles(rows.map(r=>({id:r.id,...archivePeriod(r.document_date),client:r.customer_name,filename:r.filename,url:urls[r.storage_path]??'',path:r.storage_path,deleted:Boolean(r.deleted_at)})));setReady(true);setError('')
+  signedCache.current={key,urls,at:reuse?signedCache.current.at:Date.now()};setPendingPurges(jobs.count??0);setFiles(rows.map(r=>({id:r.id,...archivePeriod(r.document_date),client:r.customer_name,customerId:r.customer_id??undefined,filename:r.filename,url:urls[r.storage_path]??'',path:r.storage_path,deleted:Boolean(r.deleted_at)})));setReady(true);setError('')
  }
- useEffect(()=>{let active=true;const update=()=>{setCurrentDate(chileDate());if(!writing.current)void refresh().catch(e=>{if(active)setError(e.message)})};update();const timer=window.setInterval(()=>setCurrentDate(chileDate()),30000),renew=window.setInterval(update,1200000);window.addEventListener('focus',update);return()=>{active=false;generation.current++;window.clearInterval(timer);window.clearInterval(renew);window.removeEventListener('focus',update)}},[])
+ useEffect(()=>{let active=true;const update=()=>{setCurrentDate(chileDate());if(!writing.current)void refresh().catch(e=>{if(active)setError(e.message)})};update();const timer=window.setInterval(update,30000);window.addEventListener('focus',update);return()=>{active=false;generation.current++;window.clearInterval(timer);window.removeEventListener('focus',update)}},[])
  async function addFiles(incoming:File[],date:string,client:string,customerId?:number){
   if(!supabase||!ready||writing.current)throw new Error('Espera a que el archivo está disponible.')
   if(date!==chileDate())throw new Error('Solo se permite la fecha actual de Chile.')
