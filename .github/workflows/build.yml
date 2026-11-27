@@ -30,8 +30,13 @@ jobs:
       - run: node scripts/check-public.mjs
       - run: node scripts/check-supabase.mjs
       - run: node scripts/check-routes.mjs
+      - run: node scripts/check-dev-assets.mjs
       - run: node scripts/check-security-headers.mjs
       - run: python scripts/check-backup.py
       - run: npm audit --audit-level=moderate
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
+      - name: PDF templates on development server
+        run: npx playwright test --grep "plantilla conserva descarga PDF"
+        env:
+          TORAKKU_TEST_DEV: '1'

@@ -81,3 +81,5 @@ El exportador Excel genera OOXML con texto escapado, fórmulas controladas y res
 ## Modos de color
 
 El botón de sol/luna alterna claro y oscuro tanto en catálogo como en gestión. La preferencia se guarda localmente en `torakku-theme` y se aplica antes de pintar la página con `theme-init.js`. No altera preferencias de otros usuarios ni cambia las plantillas de papel. Las etiquetas de stock diferencian existencias, cero y conteo pendiente; la ubicación lleva un pin azul.
+
+Las plantillas y el motor PDF se sirven también con `npm run dev`. El servidor local usa una lista explícita de recursos permitidos y mantiene excluido el archivo privado de clientes. `node scripts/check-dev-assets.mjs` verifica estas rutas sobre un servidor de desarrollo real.
