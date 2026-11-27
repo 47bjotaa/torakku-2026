@@ -9,9 +9,10 @@ const staff='00000000-0000-0000-0000-000000000001',other='00000000-0000-0000-000
 await db.exec(`insert into auth.users values('${staff}','torakku.servicios@gmail.com'),('${other}','test@example.com');`)
 await db.exec((await readFile(new URL('../supabase/authorize-admin.sql',import.meta.url),'utf8')).replace(/^\uFEFF/,''))
 await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`)
-const product={id:'17959',name:'Bomba de agua',code:'0017959',supplier:'Privado',models:['Actros'],image_url:'',base_cost:182501,supplier_discount:20,markup_percent:45,location:'A1.1',stock:4,minimum_stock:2,source_data:{id:1}}
+const product={id:'17959',name:'Bomba de agua',code:'0017959',supplier:'Privado',models:['Actros'],image_url:'',base_cost:182501,supplier_discount:20,markup_percent:45,location:'A1.1',stock:4,minimum_stock:2,source_data:{id:1,cantidadTotal:10}}
 const saved=await db.query('select public.save_products($1::jsonb,$2::jsonb) as versions',[JSON.stringify([product]),'{}'])
 assert.equal((await db.query('select price from public.catalog_products')).rows[0].price,251924)
+assert.equal((await db.query('select source_data from public.products')).rows[0].source_data.cantidadTotal,10)
 await assert.rejects(()=>db.query('select public.save_products($1::jsonb,$2::jsonb)',[JSON.stringify([product]),'{}']),/cambiaron/)
 const next={...product,name:'Bomba actualizada',base_cost:200000}
 await db.query('select public.save_products($1::jsonb,$2::jsonb)',[JSON.stringify([next]),JSON.stringify(saved.rows[0].versions)])

@@ -91,3 +91,9 @@ En Documentos → Crear orden, elegir un cliente o crearlo antes de completar la
 Descargar PDF sigue disponible. Un guardado confirmado se muestra con Ver en Clientes. Al editar y volver a guardar se conserva otro PDF; los anteriores no se sobrescriben. Los borradores solo viven en la pestaña hasta guardarlos: la navegación avisa antes de descartarlos. No generan ventas ni modifican stock o caja.
 
 Clientes actualiza el archivo al volver a la ventana y cada 30 segundos. Las URL firmadas se reutilizan y renuevan cada 20 minutos. Carlos necesita conexión y una cuenta autorizada para abrir los documentos. La plantilla intercambia el PDF con su iframe padre del mismo origen, con sesión y petición verificadas; nunca recibe credenciales de Supabase. Solo la plantilla OT permite ser enmarcada por el propio sitio; las demás rutas mantienen la restricción correspondiente.
+
+## Cantidades de bodega y Excel
+
+En la ficha del repuesto, Cantidad total es la referencia deseada que Sandra define; Cantidad actual es `products.stock`, que conserva su valor existente. Reposición se calcula como `max(0, total - actual)`. Si falta cualquiera de las dos cantidades, queda sin calcular. La cantidad total se guarda como `source_data.cantidadTotal` con el mismo control de versiones de los repuestos; no necesita SQL adicional. No se infieren referencias a partir del stock ni se cambian conteos existentes.
+
+Excel mantiene las columnas A–L y sus fórmulas y estilos. Agrega M: Cantidad total, N: Cantidad actual, O: Reposición, con fórmula que recalcula al editar las cantidades y queda vacía mientras falten datos. Los filtros y encabezados abarcan las 15 columnas.
