@@ -86,7 +86,11 @@ Las plantillas y el motor PDF se sirven también con `npm run dev`. El servidor 
 
 ## Documentos
 
-Los cuatro formatos originales se abren directamente en otra pestaña mediante Abrir plantilla: Orden de trabajo, OT para imprimir, Informe técnico y Peritaje técnico. Conservan sus campos y descarga PDF. No hay selección previa de cliente ni plantilla incrustada. Para guardar un PDF en el archivo privado compartido se utiliza Subir documento en Clientes.
+Los cuatro formatos originales abren directamente en otra pestaña. Cada cuadro tiene Abrir plantilla y Ver documentos generados. Al abrir desde gestión, Guardar documento genera el PDF y lo guarda sin cliente en el bucket privado; Descargar PDF continúa disponible. Hay que mantener abierta la pestaña de gestión hasta confirmar el guardado. Las plantillas abiertas por su URL directa conservan descarga PDF, pero no muestran el guardado sin una gestión autorizada vinculada.
+
+Aplicar `supabase/migrations/202611270007_generated_documents.sql` en instalaciones existentes para habilitar registro y asignación. Los documentos generados no asignados solo aparecen en Documentos; al asignar un cliente aparecen también en Clientes, sin duplicar el PDF. Crear un cliente desde la asignación conserva abierto el listado para seleccionarlo después. El guardado utiliza UUID y reintentos idempotentes; la asignación comprueba cambios simultáneos. Los borradores no se guardan hasta pulsar Guardar documento. Volver a guardar contenido modificado conserva otra versión PDF.
+
+La comunicación entre gestión y plantilla valida origen, ventana, sesión y solicitud; no se pasan credenciales a las plantillas. Estas usan scripts externos del propio sitio, sin manejadores inline. Tras editar sus scripts ejecutar `node scripts/update-template-versions.mjs`; las pruebas validan que el HTML referencia la versión correcta. Las plantillas se sirven sin caché para evitar código viejo. Un fallo PDF muestra un aviso y restaura los campos editables.
 
 ## Cantidades de bodega y Excel
 

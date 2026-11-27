@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Orden de Trabajo - TORAKKU - PRUEBA DISEÑO</title>
     <script src="/vendor/html2pdf.bundle.min.js"></script>
@@ -252,6 +253,9 @@
 
         .btn-download { background-color: #27ae60; color: white; }
 
+        .page-container.pdf-export {padding:10mm;min-height:0;}
+        .pdf-export td,.pdf-export th {padding:5px 8px;}
+        .pdf-export .trabajo-table tbody td {padding:3px 8px;}
     </style>
 </head>
 <body>
@@ -324,135 +328,77 @@
                     <td class="price-cell">
                         <div class="price-wrapper">
                             <span>$</span>
-                            <input type="text" inputmode="numeric" class="table-price-input" oninput="formatearMoneda(this); calcularTotal();">
+                            <input type="text" inputmode="numeric" class="table-price-input" data-template-input="0">
                         </div>
                     </td>
                 </tr>
                 <tr>
                     <td style="position: relative;"><input type="text"></td>
                     <td class="price-cell">
-                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" oninput="formatearMoneda(this); calcularTotal();"></div>
+                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" data-template-input="0"></div>
                     </td>
                 </tr>
                 <tr>
                     <td style="position: relative;"><input type="text"></td>
                     <td class="price-cell">
-                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" oninput="formatearMoneda(this); calcularTotal();"></div>
+                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" data-template-input="0"></div>
                     </td>
                 </tr>
                 <tr>
                     <td style="position: relative;"><input type="text"></td>
                     <td class="price-cell">
-                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" oninput="formatearMoneda(this); calcularTotal();"></div>
+                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" data-template-input="0"></div>
                     </td>
                 </tr>
                 <tr>
                     <td style="position: relative;"><input type="text"></td>
                     <td class="price-cell">
-                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" oninput="formatearMoneda(this); calcularTotal();"></div>
+                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" data-template-input="0"></div>
                     </td>
                 </tr>
                 <tr>
                     <td style="position: relative;"><input type="text"></td>
                     <td class="price-cell">
-                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" oninput="formatearMoneda(this); calcularTotal();"></div>
+                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" data-template-input="0"></div>
                     </td>
                 </tr>
                 <tr>
                     <td style="position: relative;"><input type="text"></td>
                     <td class="price-cell">
-                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" oninput="formatearMoneda(this); calcularTotal();"></div>
+                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" data-template-input="0"></div>
                     </td>
                 </tr>
                 <tr>
                     <td style="position: relative;"><input type="text"></td>
                     <td class="price-cell">
-                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" oninput="formatearMoneda(this); calcularTotal();"></div>
+                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" data-template-input="0"></div>
                     </td>
                 </tr>
                 <tr>
                     <td style="position: relative;"><input type="text"></td>
                     <td class="price-cell">
-                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" oninput="formatearMoneda(this); calcularTotal();"></div>
+                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" data-template-input="0"></div>
                     </td>
                 </tr>
                 <tr>
                     <td style="position: relative;"><input type="text"></td>
                     <td class="price-cell">
-                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" oninput="formatearMoneda(this); calcularTotal();"></div>
+                        <div class="price-wrapper"><span>$</span><input type="text" inputmode="numeric" class="table-price-input" data-template-input="0"></div>
                     </td>
                 </tr>
             </tbody>
-            
+            <tfoot>
+                <tr><td class="text-right bold">NETO</td><td id="neto-display"><input class="total-price-display" type="text" value="$0" readonly aria-label="Neto"></td></tr>
+                <tr><td class="text-right bold">IVA (19%)</td><td id="iva-display"><input class="total-price-display" type="text" value="$0" readonly aria-label="IVA"></td></tr>
+                <tr class="total-row"><td class="text-right bold">TOTAL A PAGAR</td><td id="total-display"><input class="total-price-display" type="text" value="$0" readonly aria-label="Total a pagar"></td></tr>
+            </tfoot>
         </table>
 
         <div class="section-title">Observaciones Adicionales:</div>
         <div class="area-box"><textarea rows="4"></textarea></div>
     </div>
 
-    <script>
-        function formatearMoneda(input) {
-            let valor = input.value.replace(/\D/g, ""); 
-            if (valor === "") { input.value = ""; return; }
-            input.value = "$" + Number(valor).toLocaleString('es-CL');
-        }
-
-        function calcularTotal() {
-            let neto = 0;
-            const prices = document.querySelectorAll("tbody .table-price-input");
-            for (let input of prices) {
-                neto += Number(input.value.replace(/\D/g, "")) || 0;            
-            }
-            let iva = Math.round(neto * 0.19);
-            let total = neto + iva;
-            document.querySelector("#neto-display .total-price-display").value = "$" + neto.toLocaleString('es-CL');
-            document.querySelector("#iva-display .total-price-display").value = "$" + iva.toLocaleString('es-CL');
-            document.querySelector("#total-display .total-price-display").value = "$" + total.toLocaleString('es-CL');
-        }
-
-        document.getElementById('download-btn').addEventListener('click', function() {
-            const otNum = document.getElementById('ot-number').value;
-            let defaultName = 'OT_' + otNum + '_Torakku';
-            let nombreArchivo = prompt("¿Deseas descargar el PDF? Ingresa el nombre del archivo:", defaultName);
-
-            if (nombreArchivo === null) return;
-            if (nombreArchivo.trim() === "") { nombreArchivo = defaultName; }
-
-            const element = document.getElementById('orden-de-trabajo');
-            const inputs = element.querySelectorAll('input, textarea');
-            
-            inputs.forEach(el => {
-                const div = document.createElement('div');
-                div.className = 'temp-pdf-text';
-                div.innerText = el.value || '\u00A0';
-                const estilos = window.getComputedStyle(el);
-                div.style.cssText = `
-                    text-align: ${estilos.textAlign}; font-size: ${estilos.fontSize}; font-family: ${estilos.fontFamily};
-                    font-weight: ${estilos.fontWeight}; color: ${estilos.color}; width: ${estilos.width};
-                    height: ${estilos.height}; box-sizing: ${estilos.boxSizing}; padding: ${estilos.padding};
-                    display: flex; align-items: center; justify-content: ${estilos.textAlign === 'right' ? 'flex-end' : (estilos.textAlign === 'center' ? 'center' : 'flex-start')};
-                    font-variant-numeric: tabular-nums;
-                `;
-                if (el.tagName === 'TEXTAREA') { div.style.whiteSpace = 'pre-wrap'; div.style.alignItems = 'flex-start'; }
-                else { div.style.whiteSpace = 'pre'; }
-                el.parentNode.insertBefore(div, el);
-                el.setAttribute('data-display', el.style.display);
-                el.style.display = 'none';
-            });
-
-            const options = {
-                margin: 0,
-                filename: nombreArchivo + '.pdf',
-                image: { type: 'jpeg', quality: 1 },
-                html2canvas: { scale: 3, letterRendering: true, useCORS: true },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            };
-
-            html2pdf().from(element).set(options).save().then(() => {
-                element.querySelectorAll('.temp-pdf-text').forEach(div => div.remove());
-                inputs.forEach(el => { el.style.display = el.getAttribute('data-display') || ''; });
-            });
-        });
-    </script>
+    <script src="/plantillas/template-common.js?v=7777c449b03e"></script>
+    <script src="/plantillas/orden-imprimir.js?v=da37452abf91"></script>
 </body>
 </html>

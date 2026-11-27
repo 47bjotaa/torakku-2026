@@ -44,12 +44,13 @@ async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialSto
     if(next<0)return reply({message:'No hay stock suficiente'},400)
     partRecord.stock=next;partRecord.version='00000000-0000-0000-0000-'+String(stockSequence++).padStart(12,'0');stockHistory.push({id:String(stockSequence),kind,quantity,before_stock:before,after_stock:next,created_at:new Date().toISOString()});const result={stock:next,version:partRecord.version};stockRequests.set(requestId,result);return reply(result)
    }
-   if(documents&&name==='register_documents'){
-    const rows=body.p_documents as Record<string,unknown>[]
+   if(documents&&['register_documents','register_generated_document'].includes(name)){
+    const rows=(name==='register_generated_document'?[{...body.p_document as object,template_key:body.p_template_key}]:body.p_documents) as Record<string,unknown>[]
     for(const row of rows)if(!documents.documents.some(d=>d.id===row.id))documents.documents.push({...row,deleted_at:null})
     if(documents.failOnce){documents.failOnce=false;return reply({message:'Respuesta perdida tras guardar'},500)}
     return reply(null)
    }
+   if(documents&&name==='assign_generated_document'){const doc=documents.documents.find(d=>d.id===body.p_id)!,client=documents.customers.find(c=>c.id===body.p_customer_id)!;doc.customer_id=client.id;doc.customer_name=client.name;return reply(null)}
    if(documents&&name==='save_customers'){for(const row of body.p_changes as Record<string,unknown>[])documents.customers.push({...row,version:'test-version',created_at:new Date().toISOString()});return reply({})}
    if(name==='save_products')return reply({'test-part':'00000000-0000-0000-0000-000000000008'})
    if(name==='torakku_security_version')return upgraded?reply(4):reply({message:'missing'},404)
@@ -94,11 +95,12 @@ for(const filename of ['Ot.html','OT para Imprimir.html','informe tecnico.html',
   page.on('dialog',dialog=>dialog.accept('Prueba_Torakku'))
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message))
   const response=await page.goto('/plantillas/'+encodeURIComponent(filename))
-  expect(response!.headers()['content-security-policy']).toContain("script-src 'self' 'unsafe-hashes'")
+  expect(response!.headers()['content-security-policy']).toContain("script-src 'self';")
   await expect(page.locator('#download-btn')).toBeVisible()
   expect(await page.evaluate(()=>typeof (window as unknown as {html2pdf:unknown}).html2pdf)).toBe('function')
   // Un script que no pertenece a la plantilla queda bloqueado por CSP.
   expect(await page.evaluate(()=>{const script=document.createElement('script');script.textContent='window.injected=true';document.body.append(script);return Boolean((window as unknown as {injected:boolean}).injected)})).toBe(false)
+  await page.locator('textarea').first().fill('Revisión de prueba.\nObservaciones del taller.');if(['Ot.html','OT para Imprimir.html'].includes(filename))await page.locator('tbody .table-price-input').first().fill('10000')
   if(filename==='informe tecnico.html')await page.locator('textarea').first().fill('<img src=x onerror="window.injected=true">\nTexto de prueba')
   const downloading=page.waitForEvent('download')
   await page.locator('#download-btn').click()
@@ -162,3 +164,40 @@ test('los cuatro documentos abren directamente su plantilla original',async({pag
   await expect(popup.locator('#download-btn')).toBeVisible();expect(popup.url()).not.toContain('integrated');await popup.close()
  }
 })
+
+
+test('órdenes calculan sumas, IVA, descuento y filas nuevas sin instrucciones inline',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/plantillas/Ot.html')
+ await page.locator('#tabla-trabajos tbody .table-price-input').first().fill('10000');await expect(page.locator('#total-display')).toHaveText('$11.900')
+ await page.locator('#btn-add-row').click();await page.locator('#tabla-trabajos tbody .table-price-input').nth(1).fill('5000');await page.locator('#descuento-input').fill('1000')
+ await expect(page.locator('#neto-display')).toHaveText('$15.000');await expect(page.locator('#iva-display')).toHaveText('$2.660');await expect(page.locator('#total-display')).toHaveText('$16.660')
+ await page.locator('#tabla-trabajos tbody .btn-delete').first().click();await expect(page.locator('#total-display')).toHaveText('$4.760')
+ await page.locator('#descuento-input').fill('99999');await expect(page.locator('#total-display')).toHaveText('$0')
+ await page.goto('/plantillas/OT%20para%20Imprimir.html');await page.locator('tbody .table-price-input').first().fill('10000');await page.locator('tbody .table-price-input').nth(1).fill('5000');await expect(page.locator('#neto-display input')).toHaveValue('$15.000');await expect(page.locator('#iva-display input')).toHaveValue('$2.850');await expect(page.locator('#total-display input')).toHaveValue('$17.850')
+})
+
+for(const filename of ['Ot.html','OT para Imprimir.html','informe tecnico.html','peritaje_tecnico.html']){
+ test('fallo PDF conserva campos y permite reintentar: '+filename,async({page})=>{
+  await page.route('https://**/*',route=>route.abort());await page.goto('/plantillas/'+encodeURIComponent(filename))
+  const textarea=page.locator('textarea').first();await textarea.fill('Observaciones que deben conservarse.\nSegunda línea.')
+  await page.evaluate(()=>{const w=window as unknown as {html2pdf:unknown;originalPdf:unknown};w.originalPdf=w.html2pdf;w.html2pdf=()=>({from(){return this},set(){return this},save(){return Promise.reject(new Error('Fallo de prueba'))}})})
+  await page.locator('#download-btn').click();await expect(page.locator('#pdf-status')).toContainText('Fallo de prueba');await expect(page.locator('#pdf-status')).toContainText('Tus datos se conservan');await expect(textarea).toBeVisible();await expect(textarea).toHaveValue('Observaciones que deben conservarse.\nSegunda línea.');await expect(page.locator('#download-btn')).toBeEnabled();await expect(page.locator('#temp-pdf-wrapper,.temp-pdf-text')).toHaveCount(0)
+ })
+}
+
+for(const [index,key] of ['orden','imprimir','informe','peritaje'].entries()){
+ test('plantilla guarda sin cliente, aparece en generados y se asigna después: '+key,async({page,context},testInfo)=>{
+  test.setTimeout(45000)
+  const documents:DocumentStore={customers:[{id:101,name:'Cliente de prueba',rut:'1-9',phone:'',plate:'',version:'test-version'}],documents:[],uploads:0,failOnce:key==='orden'}
+  const {calls}=await backend(page,{documents});await context.route('https://**/*',route=>route.abort());await login(page);await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click()
+  const popupPromise=page.waitForEvent('popup');await page.locator('.document-card').nth(index).getByRole('link',{name:'Abrir plantilla'}).click();const template=await popupPromise
+  await expect(template.getByRole('button',{name:'Guardar documento',exact:true})).toBeVisible();await template.locator('textarea').first().fill('Documento preparado por Sandra.');await template.getByRole('button',{name:'Guardar documento',exact:true}).click()
+  if(key==='orden'){await expect(template.locator('#pdf-status')).toContainText('Reintenta sin cerrar');await template.getByRole('button',{name:'Guardar documento',exact:true}).click()}
+  await expect(template.locator('#pdf-status')).toContainText('Documento guardado.');expect(documents.documents).toHaveLength(1);expect(documents.uploads).toBe(1);expect(documents.documents[0].customer_id).toBeUndefined()
+  await template.close();await page.locator('.document-card').nth(index).getByRole('button',{name:/Ver documentos generados/}).click();await expect(page.getByText('Sin asignar a cliente',{exact:false})).toBeVisible()
+  await page.getByRole('button',{name:'Asignar a cliente',exact:true}).click();await page.getByRole('combobox',{name:'Cliente',exact:true}).selectOption('101');await page.getByRole('button',{name:'Confirmar asignación',exact:true}).click();await expect(page.getByRole('status')).toContainText('Documento asignado.')
+  expect(calls.filter(c=>c.name==='assign_generated_document')).toHaveLength(1);expect(documents.documents[0].customer_id).toBe(101)
+  await page.screenshot({path:testInfo.outputPath('generados-'+key+'.png'),fullPage:true,animations:'disabled'})
+  await page.locator('nav').getByRole('button',{name:'Clientes',exact:true}).click();await page.getByLabel('Buscar',{exact:true}).fill('Cliente de prueba');await expect(page.locator('.archive-files a')).toHaveCount(1)
+ })
+}

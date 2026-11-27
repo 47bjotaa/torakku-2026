@@ -37,6 +37,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - name: PDF templates on development server
-        run: npx playwright test --grep "plantilla conserva descarga PDF"
+        run: npx playwright test --grep "plantilla conserva descarga PDF|órdenes calculan|fallo PDF|plantilla guarda"
         env:
           TORAKKU_TEST_DEV: '1'

@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Peritaje Técnico TORAKKU</title>
     <script src="/vendor/html2pdf.bundle.min.js"></script>
@@ -378,58 +379,7 @@
         </div> <!-- Fin Página 2 -->
     </div> <!-- Fin Peritaje total -->
 
-    <script>
-        document.getElementById('download-btn').addEventListener('click', function() {
-            const element = document.getElementById('peritaje-tecnico');
-            const clienteInput = document.getElementById('inputCliente');
-            let nombreCliente = (clienteInput && clienteInput.value.trim() !== "") ? clienteInput.value.trim().replace(/\s+/g, '_') : "Cliente";
-            
-            // --- INICIO DEL FIX PARA LOS SALTOS DE LÍNEA EN EL TEXTAREA ---
-            const textarea = document.querySelector('.obs-box textarea');
-            const divTemporal = document.createElement('div');
-            
-            // Replicamos los estilos del textarea para que el PDF se vea igual
-            divTemporal.style.whiteSpace = 'pre-wrap';
-            divTemporal.style.wordWrap = 'break-word';
-            divTemporal.style.width = '100%';
-            divTemporal.style.height = '940px';
-            divTemporal.style.maxHeight = '940px';
-            divTemporal.style.fontSize = '12pt';
-            divTemporal.style.fontFamily = "'Comic Sans MS', cursive, sans-serif";
-            divTemporal.style.color = '#000';
-            divTemporal.style.lineHeight = '1.4';
-            divTemporal.style.boxSizing = 'border-box';
-            divTemporal.style.overflow = 'hidden';
-            
-            // Asignamos el valor actual o el placeholder si está vacío
-            if (textarea.value) {
-                divTemporal.innerText = textarea.value;
-            } else {
-                divTemporal.innerText = textarea.placeholder;
-                divTemporal.style.color = '#757575';
-            }
-
-            // Cambiamos el textarea por nuestro div temporal justo antes de tomar la captura
-            textarea.parentNode.replaceChild(divTemporal, textarea);
-            // --- FIN DEL FIX ---
-
-            const options = {
-                margin: 0,
-                filename: 'Peritaje_' + nombreCliente + '.pdf',
-                image: { type: 'jpeg', quality: 1 },
-                html2canvas: { 
-                    scale: 3, // Máxima nitidez
-                    letterRendering: true,
-                    useCORS: true 
-                },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            };
-            
-            // Guardamos el PDF y usamos una Promesa (.then) para restaurar el textarea original
-            html2pdf().from(element).set(options).save().then(() => {
-                divTemporal.parentNode.replaceChild(textarea, divTemporal);
-            });
-        });
-    </script>
+    <script src="/plantillas/template-common.js?v=7777c449b03e"></script>
+    <script src="/plantillas/peritaje-tecnico.js?v=7f2acf52b5a6"></script>
 </body>
 </html>

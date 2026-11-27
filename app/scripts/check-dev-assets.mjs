@@ -8,7 +8,7 @@ try{
  await server.listen()
  const base=`http://127.0.0.1:${server.httpServer.address().port}`
  for(const name of ['Ot.html','OT para Imprimir.html','informe tecnico.html','peritaje_tecnico.html']){
-  const response=await fetch(base+'/plantillas/'+encodeURIComponent(name));assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/text\/html/);assert.match(response.headers.get('content-security-policy'),/unsafe-hashes/)
+  const response=await fetch(base+'/plantillas/'+encodeURIComponent(name));assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/text\/html/);assert.match(response.headers.get('content-security-policy'),/script-src 'self'/)
   const content=await response.text();assert.ok(content.includes('id="download-btn"'));assert.ok(!content.includes('/src/main.tsx'));assert.ok(content.includes('/vendor/html2pdf.bundle.min.js'))
  }
  for(const url of ['/vendor/html2pdf.bundle.min.js','/theme-init.js']){const response=await fetch(base+url);assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/javascript/)}

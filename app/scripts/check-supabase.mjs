@@ -125,5 +125,23 @@ await db.exec(await readFile(new URL('../supabase/apply-stock-and-locations.sql'
 await db.exec("update public.products set code='CAMBIO' where id='0';update public.products set location='ALTERADA' where id='1';");
 await assert.rejects(()=>db.exec(warehouseSQL),/cambió de código/);
 assert.equal((await db.query("select location from public.products where id='1'")).rows[0].location,'ALTERADA');
+
+// Generated PDF is private, repeatable and assignable without duplicating its blob.
+await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`);
+await db.query('select public.save_customers($1,$2,$3)',[JSON.stringify([{id:9001,name:'Cliente generado'},{id:9002,name:'Otro cliente'}]),[],'{}']);
+const generatedId='00000000-0000-0000-0000-000000000097',generated={...upload,id:generatedId,filename:'Orden.pdf',storage_path:today.folder+'/'+generatedId+'.pdf'};
+await db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['client-documents',generated.storage_path]);
+await db.query('select public.register_generated_document($1,$2)',[JSON.stringify(generated),'orden']);
+await db.query('select public.register_generated_document($1,$2)',[JSON.stringify(generated),'orden']);
+assert.equal((await db.query('select template_key from public.documents where id=$1',[generatedId])).rows[0].template_key,'orden');
+await db.query('select public.assign_generated_document($1,$2,$3)',[generatedId,9001,null]);
+await db.query('select public.assign_generated_document($1,$2,$3)',[generatedId,9001,null]);
+await db.query('select public.register_generated_document($1,$2)',[JSON.stringify(generated),'orden']);
+assert.equal((await db.query('select customer_id from public.documents where id=$1',[generatedId])).rows[0].customer_id,9001);
+await assert.rejects(()=>db.query('select public.assign_generated_document($1,$2,$3)',[generatedId,9002,null]),/cambió/);
+await assert.rejects(()=>db.query('select public.register_generated_document($1,$2)',[JSON.stringify(generated),'informe']),/otros datos/);
+await db.exec(`set request.jwt.claim.sub='${other}';`);
+await assert.rejects(()=>db.query('select public.assign_generated_document($1,$2,$3)',[generatedId,9002,9001]),/no autorizado/);
+await db.exec('reset role;');
 await db.close()
 console.log('Supabase: migraciones repetibles, acceso privado, usuario autorizado, guardado transaccional, conflictos, sincronización pública, precios y fecha verificados en PostgreSQL aislado.')
