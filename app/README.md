@@ -97,3 +97,7 @@ La comunicación entre gestión y plantilla valida origen, ventana, sesión y so
 En la ficha del repuesto, Cantidad total es la referencia deseada que Sandra define; Cantidad actual es `products.stock`, que conserva su valor existente. Reposición se calcula como `max(0, total - actual)`. Si falta cualquiera de las dos cantidades, queda sin calcular. La cantidad total se guarda como `source_data.cantidadTotal` con el mismo control de versiones de los repuestos; no necesita SQL adicional. No se infieren referencias a partir del stock ni se cambian conteos existentes.
 
 Excel mantiene las columnas A–L y sus fórmulas y estilos. Agrega M: Cantidad total, N: Cantidad actual, O: Reposición, con fórmula que recalcula al editar las cantidades y queda vacía mientras falten datos. Los filtros y encabezados abarcan las 15 columnas.
+
+## Vista en celular
+
+Catálogo y gestión se comprueban en 320, 390 y 768 px. La navegación lateral se cierra con su botón, tocando el fondo o con Escape. Los campos móviles usan 16 px y los controles principales tienen al menos 44 px de alto. Las plantillas permiten ajustar la hoja a la pantalla o ampliarla con desplazamiento dentro de su visor; mantienen habilitado el zoom del navegador. La exportación PDF restaura temporalmente la escala original de la hoja, conserva sus cálculos y luego devuelve la vista del celular.

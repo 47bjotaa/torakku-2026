@@ -189,15 +189,44 @@ for(const [index,key] of ['orden','imprimir','informe','peritaje'].entries()){
  test('plantilla guarda sin cliente, aparece en generados y se asigna después: '+key,async({page,context},testInfo)=>{
   test.setTimeout(45000)
   const documents:DocumentStore={customers:[{id:101,name:'Cliente de prueba',rut:'1-9',phone:'',plate:'',version:'test-version'}],documents:[],uploads:0,failOnce:key==='orden'}
-  const {calls}=await backend(page,{documents});await context.route('https://**/*',route=>route.abort());await login(page);await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click()
+  const {calls}=await backend(page,{documents});await context.route('https://**/*',route=>route.abort());if(key==='orden')await page.setViewportSize({width:390,height:844});await login(page);if(key==='orden')await page.getByRole('button',{name:'Abrir menú',exact:true}).click();await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click()
   const popupPromise=page.waitForEvent('popup');await page.locator('.document-card').nth(index).getByRole('link',{name:'Abrir plantilla'}).click();const template=await popupPromise
-  await expect(template.getByRole('button',{name:'Guardar documento',exact:true})).toBeVisible();await template.locator('textarea').first().fill('Documento preparado por Sandra.');await template.getByRole('button',{name:'Guardar documento',exact:true}).click()
+  if(key==='orden')await template.setViewportSize({width:390,height:844});await expect(template.getByRole('button',{name:'Guardar documento',exact:true})).toBeVisible();await template.locator('textarea').first().fill('Documento preparado por Sandra.');await template.getByRole('button',{name:'Guardar documento',exact:true}).click()
   if(key==='orden'){await expect(template.locator('#pdf-status')).toContainText('Reintenta sin cerrar');await template.getByRole('button',{name:'Guardar documento',exact:true}).click()}
   await expect(template.locator('#pdf-status')).toContainText('Documento guardado.');expect(documents.documents).toHaveLength(1);expect(documents.uploads).toBe(1);expect(documents.documents[0].customer_id).toBeUndefined()
   await template.close();await page.locator('.document-card').nth(index).getByRole('button',{name:/Ver documentos generados/}).click();await expect(page.getByText('Sin asignar a cliente',{exact:false})).toBeVisible()
   await page.getByRole('button',{name:'Asignar a cliente',exact:true}).click();await page.getByRole('combobox',{name:'Cliente',exact:true}).selectOption('101');await page.getByRole('button',{name:'Confirmar asignación',exact:true}).click();await expect(page.getByRole('status')).toContainText('Documento asignado.')
   expect(calls.filter(c=>c.name==='assign_generated_document')).toHaveLength(1);expect(documents.documents[0].customer_id).toBe(101)
   await page.screenshot({path:testInfo.outputPath('generados-'+key+'.png'),fullPage:true,animations:'disabled'})
-  await page.locator('nav').getByRole('button',{name:'Clientes',exact:true}).click();await page.getByLabel('Buscar',{exact:true}).fill('Cliente de prueba');await expect(page.locator('.archive-files a')).toHaveCount(1)
+  if(key==='orden')await page.getByRole('button',{name:'Abrir menú',exact:true}).click();await page.locator('nav').getByRole('button',{name:'Clientes',exact:true}).click();await page.getByLabel('Buscar',{exact:true}).fill('Cliente de prueba');await expect(page.locator('.archive-files a')).toHaveCount(1)
+ })
+}
+
+
+for(const width of [320,390,768]){
+ test('gestión móvil sin desbordes y con controles accesibles: '+width,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:844});await backend(page,{parts:true,initialStock:5});await login(page)
+  async function fit(){expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1)}
+  async function navigate(name:string){if(width<=760){await page.getByRole('button',{name:'Abrir menú',exact:true}).click()}await page.locator('nav').getByRole('button',{name,exact:true}).click()}
+  await fit();for(const section of ['Repuestos','Clientes','Caja y cobros','Catálogo','Documentos']){await navigate(section);await fit();if(width===390)await page.screenshot({path:testInfo.outputPath('movil-'+section+'.png'),fullPage:true,animations:'disabled'})}
+  await navigate('Repuestos');await page.getByRole('button',{name:'Editar',exact:true}).click();await expect(page.getByLabel('Cantidad actual',{exact:true})).toHaveValue('5');await fit();await page.getByLabel('Cantidad total',{exact:true}).fill('10');await expect(page.getByLabel('Reposición',{exact:true})).toHaveValue('5')
+  const dialog=page.locator('.part-editor');expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(width);if(width===390)await page.screenshot({path:testInfo.outputPath('movil-editar.png'),animations:'disabled'})
+ })
+ test('catálogo público móvil permite ver detalles y pedido: '+width,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:844});await backend(page);await page.goto('/');await expect(page.getByRole('button',{name:'Ver detalle',exact:true}).first()).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1)
+  await page.getByRole('button',{name:'Ver detalle',exact:true}).first().click();await expect(page.getByRole('button',{name:'Agregar a mi pedido',exact:true})).toBeVisible();if(width===390)await page.screenshot({path:testInfo.outputPath('movil-detalle-publico.png'),animations:'disabled'})
+  await page.getByRole('button',{name:'Aumentar cantidad',exact:true}).click();await expect(page.locator('.pub-product-dialog .pub-price')).toContainText('$503.848');await page.getByRole('button',{name:'Agregar a mi pedido',exact:true}).click();await page.getByRole('button',{name:/Mi pedido/}).click();await page.getByLabel('Tu nombre o empresa').fill('Cliente de prueba');await page.getByLabel('Tu número de teléfono').fill('+56912345678');await page.getByLabel('Tu correo electrónico').fill('prueba@example.com');await expect(page.getByRole('button',{name:'Cotizar por WhatsApp',exact:true})).toBeEnabled();expect((await page.locator('.pub-cart-dialog').boundingBox())!.width).toBeLessThanOrEqual(width);if(width===390)await page.screenshot({path:testInfo.outputPath('movil-pedido.png'),animations:'disabled'})
+ })
+}
+
+
+for(const filename of ['Ot.html','OT para Imprimir.html','informe tecnico.html','peritaje_tecnico.html']){
+ test('plantilla se ajusta al celular, permite ampliar y descargar: '+filename,async({browser},testInfo)=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}),page=await context.newPage();await page.route('https://**/*',route=>route.abort());await page.goto('http://127.0.0.1:4173/plantillas/'+encodeURIComponent(filename))
+  await expect(page.getByRole('button',{name:'Ampliar documento',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391)
+  await page.getByRole('button',{name:'Ampliar documento',exact:true}).click();await expect(page.getByRole('button',{name:'Ajustar a pantalla',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391)
+  await page.getByRole('button',{name:'Ajustar a pantalla',exact:true}).click();await page.screenshot({path:testInfo.outputPath('plantilla-celular.png'),animations:'disabled'})
+  const downloading=page.waitForEvent('download');await page.locator('#download-btn').click();const download=await downloading;await download.saveAs(testInfo.outputPath('celular.pdf'));await expect(page.locator('#download-btn')).toBeEnabled();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);await context.close()
  })
 }

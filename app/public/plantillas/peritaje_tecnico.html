@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Peritaje Técnico TORAKKU</title>
     <script src="/vendor/html2pdf.bundle.min.js"></script>
     
@@ -223,6 +223,13 @@
             .html2pdf__page-break { page-break-before: always; }
             .no-print { display: none; } 
         }
+        .template-tools{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;width:100%;max-width:850px;box-sizing:border-box;margin-bottom:20px;}
+        .template-tools button{margin:0!important;min-height:44px;cursor:pointer;}
+        #template-zoom{padding:12px 18px;border:1px solid #555;border-radius:8px;background:#fff;color:#222;font:600 15px sans-serif;}
+        .template-tools #pdf-status{width:100%;margin:0;}
+        .template-paper-viewport{width:100%;max-width:850px;overflow:auto;box-sizing:border-box;}
+        @media(max-width:760px){body{padding:12px!important;box-sizing:border-box;}.template-tools{position:sticky;top:0;z-index:20;background:#222;padding:10px;border-radius:10px;}.template-tools button{flex:1;min-width:120px;font-size:15px!important;padding:12px!important;}.template-paper-viewport{max-width:100%;}}
+        @media print{.template-paper-viewport>*{zoom:1!important}.template-tools{display:none;}.template-paper-viewport{overflow:visible;max-width:none;}}
     </style>
 </head>
 <body>
@@ -379,7 +386,7 @@
         </div> <!-- Fin Página 2 -->
     </div> <!-- Fin Peritaje total -->
 
-    <script src="/plantillas/template-common.js?v=7777c449b03e"></script>
+    <script src="/plantillas/template-common.js?v=587de96576df"></script>
     <script src="/plantillas/peritaje-tecnico.js?v=7f2acf52b5a6"></script>
 </body>
 </html>

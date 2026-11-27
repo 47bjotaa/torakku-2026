@@ -1,3 +1,19 @@
+let templatePaper=null,templateFit=true,templateRendering=false;
+function updateTemplatePreview(){
+ if(!templatePaper||templateRendering)return;
+ const mobile=matchMedia('(max-width:760px)').matches;
+ const natural=Math.max(templatePaper.offsetWidth,templatePaper.scrollWidth);
+ templatePaper.style.zoom=mobile&&templateFit?String(Math.min(1,(innerWidth-24)/natural)):'';
+ const control=document.getElementById('template-zoom');if(control){control.hidden=!mobile;control.textContent=templateFit?'Ampliar documento':'Ajustar a pantalla';control.setAttribute('aria-pressed',String(!templateFit));}
+}
+function prepareTemplatePreview(){
+ const download=document.getElementById('download-btn');templatePaper=document.querySelector('#orden-de-trabajo,#reporte-trabajo,#peritaje-tecnico');if(!download||!templatePaper)return;
+ const oldParent=download.parentElement,toolbar=document.createElement('div');toolbar.className='template-tools no-print';document.body.prepend(toolbar);toolbar.append(download);
+ if(oldParent.classList.contains('no-print-area')&&!oldParent.children.length)oldParent.remove();
+ const zoom=document.createElement('button');zoom.type='button';zoom.id='template-zoom';zoom.addEventListener('click',()=>{templateFit=!templateFit;updateTemplatePreview();});toolbar.append(zoom);
+ const viewport=document.createElement('div');viewport.className='template-paper-viewport';templatePaper.before(viewport);viewport.append(templatePaper);
+ window.addEventListener('resize',updateTemplatePreview);updateTemplatePreview();
+}
 let templateSaveRequested=false,templateSaving=false,templatePDFCache=null,templateFingerprint='';
 const templateSession=new URLSearchParams(location.search).get('session');
 let templateConnected=false,templatePending=null;
@@ -35,6 +51,7 @@ if(templateSession&&opener){
 // Shared download state: no browser alerts and always restore the editable form.
 async function runTemplateDownload(button,generate){
  if(button.disabled)return;
+ const paper=templatePaper,previousZoom=paper?.style.zoom??'';templateRendering=true;if(paper){paper.style.zoom='';paper.inert=true;}
  const saving=templateSaveRequested;templateSaveRequested=false;templateSaving=saving;templateFingerprint=templateFormFingerprint();
  const saveButton=document.getElementById('save-document-btn');if(saveButton)saveButton.disabled=true;
  const label=button.textContent;button.disabled=true;button.textContent=saving?'Guardando documento…':'Generando PDF…';
@@ -43,5 +60,7 @@ async function runTemplateDownload(button,generate){
  status.textContent='';status.hidden=true;
  try{if(typeof html2pdf!=='function')throw new Error('Motor PDF no disponible');if(saving&&templatePDFCache?.fingerprint===templateFingerprint)await sendGeneratedPDF(templatePDFCache);else await generate();if(saving){status.hidden=false;status.style.color='#22864c';status.textContent='Documento guardado. Puedes verlo en Documentos generados y asignarlo a un cliente cuando quieras.';}}
  catch(error){console.error('No se pudo generar el PDF:',error);status.hidden=false;status.style.color='#c32738';status.textContent=(error instanceof Error?error.message:'No se pudo generar el PDF.')+' Tus datos se conservan.';}
- finally{templateSaving=false;button.disabled=false;button.textContent=label;if(saveButton)saveButton.disabled=false;}
+ finally{templateRendering=false;if(paper){paper.style.zoom=previousZoom;paper.inert=false;}updateTemplatePreview();templateSaving=false;button.disabled=false;button.textContent=label;if(saveButton)saveButton.disabled=false;}
 }
+
+prepareTemplatePreview();
