@@ -77,3 +77,7 @@ Consultar [OPERACION.md](OPERACION.md) para el SQL incremental, recuperación, c
 Las plantillas usan una copia local de html2pdf.js fijada por package-lock.json. Sus scripts y manejadores originales se autorizan con hashes CSP en vercel.json; modificar una plantilla requiere actualizar sus hashes y pasar las cuatro pruebas de descarga PDF. Se conserva su formato.
 
 El exportador Excel genera OOXML con texto escapado, fórmulas controladas y resultados calculados. Los textos de proveedores y repuestos siempre son celdas de texto, incluso si comienzan con `=`.
+
+## Modos de color
+
+El botón de sol/luna alterna claro y oscuro tanto en catálogo como en gestión. La preferencia se guarda localmente en `torakku-theme` y se aplica antes de pintar la página con `theme-init.js`. No altera preferencias de otros usuarios ni cambia las plantillas de papel. Las etiquetas de stock diferencian existencias, cero y conteo pendiente; la ubicación lleva un pin azul.

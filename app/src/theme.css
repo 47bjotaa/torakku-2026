@@ -1,0 +1,86 @@
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 12px;border:1px solid #44353c;border-radius:9px;background:#1c171a;color:#eee5e8;font-size:.875rem;white-space:nowrap;cursor:pointer}
+.theme-toggle:hover{background:#302129}.theme-toggle svg{flex-shrink:0}.auth-theme-switch{position:fixed;top:18px;right:18px;z-index:40}
+.inventory-badge{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #3b414b;border-radius:8px;background:#22262d;color:#d0d5df;font-size:.875rem;line-height:1.4;white-space:nowrap}.inventory-badge svg{flex-shrink:0}.inventory-badge strong{font-size:1rem;color:inherit}.inventory-badge.stock-available{background:#142d24;border-color:#2b5846;color:#a4e2bc}.inventory-badge.stock-empty{background:#351a21;border-color:#6b303c;color:#ffb4c0}.inventory-badge.warehouse-location{background:#17283c;border-color:#304d6b;color:#b1d2f4}.part-inventory-summary{gap:8px;margin:10px 0}
+
+/* Light palette. Images, brand accents and original paper templates keep their colors. */
+:root[data-theme="light"]{color-scheme:light;background:#f4f6f9;color:#202632}
+:root[data-theme="light"] body{background:#f4f6f9;color:#202632}
+:root[data-theme="light"] :is(h1,h2,h3,.brand,.auth-logo,.pub-logo,.pub-hero h1,.pub-card h3,.catalog-body h2,.catalog-detail-info h2,.archive-client h3,.archive-year h2,.archive-month strong,.breadcrumb strong){color:#202632}
+:root[data-theme="light"] :is(input,select,textarea){background-color:#fff;color:#202632;border-color:#cbd2dc}
+:root[data-theme="light"] :is(input,textarea)::placeholder{color:#758092}
+:root[data-theme="light"] :is(input,select,textarea):disabled{background-color:#eef1f5;color:#697486}
+:root[data-theme="light"] :is(.app-shell,.main-shell,.public-site,.pub-main){background:#f4f6f9;color:#202632}
+:root[data-theme="light"] :is(.sidebar,.topbar,.panel,.quick-card,.stats-grid,.friendly-part,.parts-action-bar,.archive-client,.archive-year,.archive-month,.archive-upload-form,.document-banner,.catalog-card,.catalog-body,.catalog-detail-info){background:#fff;border-color:#dce1e8;color:#202632}
+:root[data-theme="light"] :is(.sidebar,.topbar){border-color:#dce1e8}
+:root[data-theme="light"] :is(.nav-label,.brand small,.profile small,.breadcrumb,.eyebrow,.page-heading p,.quick-card>span:not(.action-icon),.stat>span,.stat>small,.panel-heading p,.muted,.empty,.archive-section-heading p,.archive-section-heading>span,.archive-upload-bar p,.archive-year p,.archive-month>span,.archive-client-heading span:not(.archive-folder),.archive-files small,.catalog-heading,.catalog-code,.catalog-price span,.catalog-detail-model,.catalog-detail-info dt,.friendly-part-info>small,.friendly-part-price small,.friendly-part-price span,.parts-summary p,.parts-export-note,.part-inventory-summary,.document-card p,.form-note,.customer-upload small){color:#5e697b}
+:root[data-theme="light"] :is(.nav-item,.archive-path button,.archive-path strong){color:#4b5669}
+:root[data-theme="light"] .nav-item:hover{background:#f0f3f7}
+:root[data-theme="light"] .nav-item.active{background:#fde9ec;color:#b91e34}
+:root[data-theme="light"] :is(.profile,.nav-label,.stat,.record-row,.stock-preview,.panel-link,.archive-file-row,.archive-files a,.part-editor-fields h3,.part-editor-fields fieldset,.part-editor-footer,.modal-actions,.audit-list .record-row){border-color:#dce1e8}
+:root[data-theme="light"] :is(.button.secondary,.management-account button,.theme-toggle,.icon-button,.catalog-close,.pub-close){background:#fff;color:#394457;border-color:#cbd2dc}
+:root[data-theme="light"] :is(.button.secondary:hover,.management-account button:hover,.theme-toggle:hover,.icon-button:hover){background:#edf1f6}
+:root[data-theme="light"] :is(.button.primary,.catalog-detail-button,.pub-button.red,.pub-card-photo>span,.vehicle-filter.selected .vehicle-filter-label,.catalog-model){color:#fff}
+:root[data-theme="light"] :is(.text-button,.friendly-part-price strong,.catalog-price strong,.pub-price,.pub-cart-total strong){color:#ba1f38}
+:root[data-theme="light"] :is(.action-icon.red,.auth-icon,.archive-folder,.avatar){background:#fde9ec;color:#b91e34}
+:root[data-theme="light"] :is(.search,.search input,.parts-model-tags span,.plate,.part-icon,.panel-link,.panel-footer,.archive-files a,.archive-add-document){background:#f6f8fb;border-color:#dce1e8;color:#4e5d72}
+:root[data-theme="light"] .parts-model-tags span{background:#fff0f2;color:#a52b40;border-color:#f1ccd4}
+:root[data-theme="light"] :is(.parts-message,.info-box,.pub-toast){background:#eaf7ef;border-color:#bedfc9;color:#236444}
+:root[data-theme="light"] :is(.parts-error,.pub-empty[role="alert"]){background:#fff0f2;border-color:#eebdc7;color:#a11e37}
+:root[data-theme="light"] :is(.archive-note,.demo-note){background:#fff8e6;border-color:#e8d7a5;color:#775c1e}
+:root[data-theme="light"] :is(.modal,.auth-card,.part-editor,.part-confirm-dialog,.delete-confirm-dialog,.catalog-dialog,.pub-dialog){background:#fff;color:#202632;border-color:#d6dce5;box-shadow:0 24px 80px #24344c26}
+:root[data-theme="light"] :is(.modal p,.auth-card>p,.part-confirm-dialog p,.delete-confirm-dialog>p,.price-preview p,.catalog-no-photo,.form-note){color:#5e697b}
+:root[data-theme="light"] :is(.auth-screen,.app-loading){background:radial-gradient(ellipse at top,#fbe9ee,#f4f6f9 65%);color:#202632}
+:root[data-theme="light"] :is(.price-preview,.catalog-photo,.catalog-detail-photo,.friendly-part-photo){background:#f2e9ed;border-color:#e1d4db;color:#966479}
+:root[data-theme="light"] .price-preview{background:#f8f2f5}
+:root[data-theme="light"] :is(.price-preview span,.price-preview small,.price-preview dt){color:#706171}
+:root[data-theme="light"] :is(.price-preview strong,.price-preview dd){color:#a71f38}
+:root[data-theme="light"] .price-preview dl>div{border-color:#e4d6de}
+:root[data-theme="light"] .stock-total-input{color:#236444!important;background:#eaf7ef!important;border-color:#b9d9c5}
+:root[data-theme="light"] .inventory-badge{background:#edf0f5;border-color:#d0d6e0;color:#535e70}
+:root[data-theme="light"] .inventory-badge.stock-available{background:#e8f6ed;border-color:#b2d8bf;color:#20643d}
+:root[data-theme="light"] .inventory-badge.stock-empty{background:#ffedf0;border-color:#e9b3bd;color:#aa243c}
+:root[data-theme="light"] .inventory-badge.warehouse-location{background:#eaf2ff;border-color:#b9cfea;color:#24598a}
+:root[data-theme="light"] :is(.catalog-availability,.text-green,.parts-connection){color:#226946}
+:root[data-theme="light"] .catalog-availability{background:#eff9f2;border-color:#c0dccb}
+:root[data-theme="light"] :is(.catalog-availability.unavailable,.text-red,.stock-number.danger){color:#af253f}
+:root[data-theme="light"] :is(.pub-header,.pub-footer,.pub-cart-row,.pub-cart-heading,.pub-price,.pub-cart-items){border-color:#d9dee7}
+:root[data-theme="light"] :is(.pub-header nav,.pub-hero-copy>p:not(.pub-kicker),.pub-section-title>p,.pub-results,.pub-results span,.pub-hero-note,.pub-footer p,.pub-admin,.pub-card-body>small,.pub-price>span,.pub-detail-body>p:not(.pub-kicker),.pub-cart-note,.pub-cart-dialog label,.pub-cart-total){color:#5e697b}
+:root[data-theme="light"] :is(.pub-kicker,.pub-hero h1 span,.pub-contact-toggle){color:#b92640}
+:root[data-theme="light"] .pub-art-brand{color:#ecdce2}
+:root[data-theme="light"] .pub-art-caption{color:#7d5260}
+:root[data-theme="light"] .pub-art-caption b{color:#633747}
+:root[data-theme="light"] :is(.pub-card,.pub-dialog,.vehicle-filter){background:#fff;border-color:#d6dce5;color:#202632}
+:root[data-theme="light"] :is(.pub-card-photo,.pub-detail-photo,.vehicle-filter-photo){background:radial-gradient(ellipse,#f2dfe6,#f6eef2);color:#6e5260}
+:root[data-theme="light"] :is(.pub-search,.pub-search input,.pub-filters select,.pub-cart-dialog input,.pub-cart-dialog select){background-color:#fff;border-color:#cbd2dc;color:#202632}
+:root[data-theme="light"] :is(.pub-button.outline,.pub-order,.pub-login,.pub-quantity,.pub-quantity>button){background:#fff;color:#394457;border-color:#c6cdd8}
+:root[data-theme="light"] .pub-order b{color:#fff}
+:root[data-theme="light"] :is(.pub-button.outline:hover,.pub-login:hover){background:#f1f4f8}
+:root[data-theme="light"] .pub-contact{background:linear-gradient(125deg,#fae6ec,#fff6f8);border-color:#e6c5cf}
+:root[data-theme="light"] .pub-contact p:not(.pub-kicker){color:#745461}
+:root[data-theme="light"] .pub-cart-thumb{background:#f0e8ed}
+:root[data-theme="light"] :is(.pub-cart-info>small,.pub-remove){color:#a64264}
+:root[data-theme="light"] .pub-no-photo{color:#805a6d}
+:root[data-theme="light"] .pub-empty{color:#5e697b}
+:root[data-theme="light"] .pub-empty h3{color:#202632}
+:root[data-theme="light"] .vehicle-filter.selected{background:#fff0f3;border-color:#ca2840;box-shadow:0 0 0 1px #ca2840}
+:root[data-theme="light"] .vehicle-filter-label{color:#394457}
+:root[data-theme="light"] .vehicle-filter.selected .vehicle-filter-label{color:#b6243b}
+@media(max-width:700px){.theme-toggle-label,.management-account-label{display:none}.theme-toggle{padding:9px;min-width:38px}.management-account button{min-height:38px;min-width:38px;justify-content:center}.management-account{gap:6px}}
+
+:root[data-theme="light"] :is(label,legend,.part-editor-fields h3,.part-editor-fields legend){color:#394457}
+:root[data-theme="light"] fieldset{border-color:#dce1e8}
+:root[data-theme="light"] :is(.pub-detail-body h2,.pub-cart-heading h2,.pub-cart-info>strong){color:#202632}
+
+:root[data-theme="light"] .vehicle-filter{background:transparent}
+:root[data-theme="light"] .vehicle-filter-heading p{color:#5e697b}
+:root[data-theme="light"] .vehicle-filter-card{background:#fff;border-color:#d6dce5;color:#394457}
+:root[data-theme="light"] .vehicle-filter-card>strong{color:#394457}
+:root[data-theme="light"] .vehicle-filter-card.is-selected{background:linear-gradient(135deg,#fbe3e9,#fff5f7);border-color:#ca2840;box-shadow:0 0 0 1px #ca2840}
+:root[data-theme="light"] .vehicle-filter-card.is-selected>strong{color:#a51e35}
+:root[data-theme="light"] .vehicle-selection{border-color:#c8cdd5;background:#f6f8fb}
+:root[data-theme="light"] .vehicle-filter-card.is-selected .vehicle-selection{background:#d62f3b;color:white;border-color:#d62f3b}
+
+@media(max-width:700px){.pub-header{gap:12px}.pub-header-actions{gap:7px}}
+
+:root[data-theme="light"] :is(.archive-client p,.archive-client>small,.trash-row small,.document-card p){color:#5e697b}
+@media(max-width:700px){.pub-header>.pub-logo{font-size:26px}.pub-header>.pub-logo>small{font-size:6.5px;letter-spacing:1.7px}.pub-header-actions .pub-order{padding-left:10px;padding-right:10px}}

@@ -4,11 +4,11 @@ import {unzipSync,strFromU8} from 'fflate'
 const uid='00000000-0000-0000-0000-000000000001'
 const user={id:uid,aud:'authenticated',role:'authenticated',email:'prueba@example.com',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{},factors:[]}
 const token=(aal='aal1')=>['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:uid,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000),aal,amr:[{method:'password',timestamp:Math.floor(Date.now()/1000)}]})).toString('base64url'),'test-signature'].join('.')
-async function backend(page:Page,{upgraded=true,mfa=false,parts=false}={}){
+async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialStock=null as number|null}={}){
  let assurance='aal1'
  const activeUser={...user,factors:mfa?[{id:'10000000-0000-0000-0000-000000000001',factor_type:'totp',status:'verified',friendly_name:'Prueba MFA',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z'}]:[]}
  const calls:{name:string;body:Record<string,unknown>}[]=[],movements:Record<string,unknown>[]=[]
- const partRecord={id:'test-part',name:'Bomba de prueba',code:'TEST-1',supplier:'Prueba',models:['Actros'],image_url:'',base_cost:10000,supplier_discount:0,markup_percent:30,location:'',stock:null as number|null,minimum_stock:2,source_data:{id:'test-part'},version:'00000000-0000-0000-0000-000000000007'};const stockHistory:Record<string,unknown>[]=[],stockRequests=new Map<string,unknown>();let stockSequence=8
+ const partRecord={id:'test-part',name:'Bomba de prueba',code:'TEST-1',supplier:'Prueba',models:['Actros'],image_url:'',base_cost:10000,supplier_discount:0,markup_percent:30,location:'A31.1',stock:initialStock,minimum_stock:2,source_data:{id:'test-part'},version:'00000000-0000-0000-0000-000000000007'};const stockHistory:Record<string,unknown>[]=[],stockRequests=new Map<string,unknown>();let stockSequence=8
  await page.routeWebSocket('**',socket=>socket.close())
  await page.route('https://**/*',async route=>{
   const request=route.request(),url=new URL(request.url())
@@ -24,6 +24,7 @@ async function backend(page:Page,{upgraded=true,mfa=false,parts=false}={}){
   if(url.pathname==='/auth/v1/logout')return reply({})
   if(url.pathname==='/rest/v1/staff_members')return reply({user_id:uid})
   if(url.pathname==='/rest/v1/document_purge_jobs')return reply([],200,{'content-range':'*/0'})
+  if(url.pathname==='/rest/v1/catalog_products')return reply([{id:'public-part',name:'Bomba de agua de prueba',code:'17959',models:['Actros'],image:'',price:251924}])
   if(url.pathname==='/rest/v1/products')return reply(parts?[partRecord]:[])
   if(url.pathname==='/rest/v1/product_stock_movements')return reply([...stockHistory].reverse())
   if(url.pathname==='/rest/v1/cash_movements')return reply(movements)
@@ -102,7 +103,7 @@ test('ficha conserva confirmación propia y guarda la ubicación',async({page},t
  const nativeDialogs:string[]=[];page.on('dialog',dialog=>{nativeDialogs.push(dialog.message());void dialog.dismiss()})
  await page.getByRole('button',{name:'Editar',exact:true}).click();await page.getByRole('button',{name:'Cerrar ficha',exact:true}).click();await expect(page.locator('.part-editor')).not.toBeVisible()
  await page.getByRole('button',{name:'Editar',exact:true}).click();await expect(page.getByLabel('Stock mínimo',{exact:true})).toHaveCount(0);await page.getByLabel('Nombre',{exact:true}).fill('Bomba editada');await page.getByLabel('Ubicación',{exact:true}).fill('A1.1')
- await page.getByRole('button',{name:'Cerrar ficha',exact:true}).click();await expect(page.getByRole('dialog',{name:'¿Salir sin guardar?',exact:true})).toBeVisible();await page.screenshot({path:testInfo.outputPath('confirmacion.png')});await page.getByRole('button',{name:'Seguir editando',exact:true}).click();await expect(page.getByLabel('Nombre',{exact:true})).toHaveValue('Bomba editada')
+ await page.getByRole('button',{name:'Cerrar ficha',exact:true}).click();await expect(page.getByRole('dialog',{name:'¿Salir sin guardar?',exact:true})).toBeVisible();await page.screenshot({animations:'disabled',path:testInfo.outputPath('confirmacion.png')});await page.getByRole('button',{name:'Seguir editando',exact:true}).click();await expect(page.getByLabel('Nombre',{exact:true})).toHaveValue('Bomba editada')
  await page.getByRole('button',{name:'Guardar y actualizar catálogo',exact:true}).click();await expect(page.locator('.part-editor')).not.toBeVisible();expect(nativeDialogs).toEqual([])
  const saved=calls.find(c=>c.name==='save_products')!.body.p_products as {stock:null;location:string}[];expect(saved[0].stock).toBe(null);expect(saved[0].location).toBe('A1.1')
 })
@@ -111,7 +112,20 @@ test('Escape permite descartar cambios sin alertas del navegador',async({page})=
 })
 test('stock se edita dentro de la ficha y suma unidades en un solo guardado',async({page},testInfo)=>{
  const {calls}=await backend(page,{parts:true});await login(page);await page.locator('nav').getByRole('button',{name:'Repuestos',exact:true}).click();await expect(page.getByRole('button',{name:'Ingresar',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Registrar salida',exact:true})).toHaveCount(0)
- await page.getByRole('button',{name:'Editar',exact:true}).click();await expect(page.getByLabel('Stock actual',{exact:true})).toHaveValue('');await expect(page.getByLabel('Agregar unidades',{exact:true})).toBeDisabled();await page.getByLabel('Stock actual',{exact:true}).fill('10');await page.getByLabel('Agregar unidades',{exact:true}).fill('5');await expect(page.getByLabel('Total en stock',{exact:true})).toHaveValue('15');await page.getByLabel('Total en stock',{exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:testInfo.outputPath('stock-en-ficha.png')})
+ await page.getByRole('button',{name:'Editar',exact:true}).click();await expect(page.getByLabel('Stock actual',{exact:true})).toHaveValue('');await expect(page.getByLabel('Agregar unidades',{exact:true})).toBeDisabled();await page.getByLabel('Stock actual',{exact:true}).fill('10');await page.getByLabel('Agregar unidades',{exact:true}).fill('5');await expect(page.getByLabel('Total en stock',{exact:true})).toHaveValue('15');await page.getByLabel('Total en stock',{exact:true}).scrollIntoViewIfNeeded();await page.screenshot({animations:'disabled',path:testInfo.outputPath('stock-en-ficha.png')})
  await page.getByRole('button',{name:'Guardar y actualizar catálogo',exact:true}).click();await expect(page.locator('.part-editor')).not.toBeVisible();const saved=calls.find(c=>c.name==='save_products')!.body.p_products as {stock:number}[];expect(saved[0].stock).toBe(15);expect(calls.filter(c=>c.name==='move_product_stock')).toHaveLength(0);await expect(page.getByText('Stock: 15 unidades',{exact:true})).toBeVisible()
  await page.getByRole('button',{name:'Editar',exact:true}).click();await expect(page.getByLabel('Stock actual',{exact:true})).toHaveValue('15');await expect(page.getByLabel('Agregar unidades',{exact:true})).toHaveValue('');await expect(page.getByLabel('Total en stock',{exact:true})).toHaveValue('15')
+})
+
+test('modo claro persiste al recargar y distingue stock y ubicación',async({page},testInfo)=>{
+ await backend(page,{parts:true,initialStock:5});await login(page);await page.locator('nav').getByRole('button',{name:'Repuestos',exact:true}).click();await expect(page.locator('.inventory-badge.stock-available')).toContainText('5');await expect(page.locator('.inventory-badge.warehouse-location')).toContainText('A31.1');await expect(page.locator('.inventory-badge svg')).toHaveCount(2)
+ await page.getByRole('button',{name:'Activar modo claro',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','light');expect(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor)).toBe('rgb(244, 246, 249)');await page.screenshot({animations:'disabled',path:testInfo.outputPath('gestion-clara.png')})
+ await page.getByRole('button',{name:'Editar',exact:true}).click();await page.getByLabel('Stock actual',{exact:true}).scrollIntoViewIfNeeded();await page.screenshot({animations:'disabled',path:testInfo.outputPath('ficha-clara.png')});await page.getByRole('button',{name:'Cerrar ficha',exact:true}).click()
+ await page.reload();await expect(page.getByRole('button',{name:'Activar modo oscuro',exact:true})).toBeVisible();await expect(page.locator('html')).toHaveAttribute('data-theme','light');await page.getByRole('button',{name:'Activar modo oscuro',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.locator('nav').getByRole('button',{name:'Repuestos',exact:true}).click();await page.screenshot({animations:'disabled',path:testInfo.outputPath('gestion-oscura.png')})
+})
+test('catálogo permite cambiar el tema y usarlo en el ingreso móvil',async({page},testInfo)=>{
+ await backend(page);await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Activar modo claro',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','light');await page.screenshot({animations:'disabled',path:testInfo.outputPath('catalogo-claro-movil.png')});await page.getByRole('button',{name:'Ver detalle',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await page.screenshot({animations:'disabled',path:testInfo.outputPath('detalle-claro-movil.png')});await page.keyboard.press('Escape');await page.getByRole('link',{name:'Iniciar sesión en la administración de Torakku',exact:true}).click();await expect(page.getByLabel('Correo',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Activar modo oscuro',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
+})
+test('stock cero se identifica por cantidad e icono además del color',async({page})=>{
+ await backend(page,{parts:true,initialStock:0});await login(page);await page.locator('nav').getByRole('button',{name:'Repuestos',exact:true}).click();await expect(page.locator('.inventory-badge.stock-empty')).toContainText('0');await expect(page.locator('.inventory-badge.stock-empty svg')).toHaveCount(1)
 })
