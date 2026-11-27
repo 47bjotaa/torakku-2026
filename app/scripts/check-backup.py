@@ -24,6 +24,17 @@ with TemporaryDirectory() as directory:
 
     write(files)
     assert backup.verify(target) == 2
+    legacy_data = dict(data)
+    legacy_data.pop('document_versions', None)
+    legacy_files = {**files, 'data.json':json.dumps(legacy_data).encode()}
+    write(legacy_files, {name:hashlib.sha256(value).hexdigest() for name,value in legacy_files.items()})
+    assert backup.verify(target) == 2
+    version_data = {**data, 'document_versions':[{'storage_path':'2026/11/old-version.pdf'}]}
+    incomplete = {**files, 'data.json':json.dumps(version_data).encode()}
+    write(incomplete, {name:hashlib.sha256(value).hexdigest() for name,value in incomplete.items()})
+    try: backup.verify(target)
+    except ValueError: pass
+    else: raise AssertionError('Aceptó un historial sin su PDF anterior')
     for corrupted in [{**files,'data.json':b'alterado'}, {'data.json':files['data.json']}, {**files,'../escape':b'bad'}]:
         write(corrupted)
         try: backup.verify(target)

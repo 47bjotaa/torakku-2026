@@ -16,7 +16,8 @@ function prepareTemplatePreview(){
 }
 let templateSaveRequested=false,templateSaving=false,templatePDFCache=null,templateFingerprint='';
 const templateSession=new URLSearchParams(location.search).get('session');
-let templateConnected=false,templatePending=null;
+let templateConnected=false,templatePending=null,templateKind=null,templateFormData=null,templateEditing=null,templateSavedFingerprint=null;
+const templateEditRequested=new URLSearchParams(location.search).get('editing')==='1';
 function templateFormFingerprint(){return JSON.stringify([...document.querySelectorAll('input,textarea,[contenteditable="true"]')].map(el=>[el.value,el.checked,el.isContentEditable?el.innerHTML:'']));}
 function sendGeneratedPDF(cached){
  if(!templateConnected||!opener||opener.closed)throw new Error('Mantén abierta la ventana de gestión para guardar el documento.');
@@ -29,21 +30,35 @@ function sendGeneratedPDF(cached){
 async function finishTemplatePDF(worker,filename){
  if(!templateSaving){await worker.save();return;}
  const blob=await worker.outputPdf('blob'),bytes=await blob.arrayBuffer();
- templatePDFCache={requestId:crypto.randomUUID(),filename,bytes,fingerprint:templateFingerprint};
+ templatePDFCache={requestId:crypto.randomUUID(),filename,bytes,formData:templateFormData,fingerprint:templateFingerprint};
  await sendGeneratedPDF(templatePDFCache);
 }
 if(templateSession&&opener){
  window.addEventListener('message',event=>{
   if(event.origin!==location.origin||event.source!==opener||event.data?.session!==templateSession)return;
   const data=event.data;
+  if(data.type==='torakku-template-load-error'){
+   templateStatus(data.message||'No se pudo cargar la versión para editar.',true);
+   let retry=document.getElementById('template-retry');if(!retry){retry=document.createElement('button');retry.id='template-retry';retry.type='button';retry.textContent='Reintentar carga';retry.addEventListener('click',()=>{templateStatus('Reintentando carga…');if(opener&&!opener.closed)opener.postMessage({type:'torakku-template-hello',session:templateSession},location.origin);});document.querySelector('.template-tools').append(retry);}return;
+  }
   if(data.type==='torakku-template-connected'&&!templateConnected){
-   templateConnected=true;const download=document.getElementById('download-btn'),save=document.createElement('button');
-   save.type='button';save.id='save-document-btn';save.className=download.className;save.textContent='Guardar documento';save.style.marginLeft='12px';
-   save.addEventListener('click',()=>{if(!download.disabled){templateSaveRequested=true;download.click();}});download.after(save);
+   if(!['orden','imprimir','informe','peritaje'].includes(data.key)){templateStatus('Actualiza la ventana de gestión y vuelve a abrir la plantilla para guardar una versión editable.',true);return;}
+   const initialize=()=>{if(templateConnected)return;try{
+    templateKind=data.key;
+    if(data.formData)restoreTemplateForm(data.formData,templateKind);else if(data.editing)throw new Error('Esta versión no contiene los campos editables.');
+    templateEditing=data.editing||null;templateConnected=true;
+    const download=document.getElementById('download-btn'),save=document.createElement('button');
+    save.type='button';save.id='save-document-btn';save.className=download.className;save.textContent=templateEditing?'Guardar cambios':'Guardar documento';save.style.marginLeft='12px';
+    save.addEventListener('click',()=>{if(!download.disabled){templateSaveRequested=true;download.click();}});download.after(save);
+    download.disabled=false;templatePaper.inert=false;templateSavedFingerprint=templateFormFingerprint();document.getElementById('template-retry')?.remove();
+    if(templateEditing)templateStatus('Editando versión '+templateEditing.revision+'. La versión anterior se conservará.');
+    updateTemplatePreview();
+   }catch(error){templateStatus(error.message||'No se pudo recuperar el formulario.',true);}};
+   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize,{once:true});else initialize();
   }
   if(templatePending&&data.requestId===templatePending.requestId&&['torakku-template-saved','torakku-template-save-error'].includes(data.type)){
    clearTimeout(templatePending.timer);const pending=templatePending;templatePending=null;
-   if(data.type==='torakku-template-saved')pending.resolve();else pending.reject(new Error(data.message||'No se pudo guardar el documento.'));
+   if(data.type==='torakku-template-saved'){templateEditing=data.document;templateSavedFingerprint=templatePDFCache?.fingerprint??templateFormFingerprint();const save=document.getElementById('save-document-btn');if(save)save.textContent='Guardar cambios';pending.resolve();}else pending.reject(new Error(data.message||'No se pudo guardar el documento.'));
   }
  });
  opener.postMessage({type:'torakku-template-hello',session:templateSession},location.origin);
@@ -58,9 +73,16 @@ async function runTemplateDownload(button,generate){
  let status=document.getElementById('pdf-status');
  if(!status){status=document.createElement('p');status.id='pdf-status';status.className='no-print no-print-area';status.setAttribute('role','status');status.style.cssText='text-align:center;padding:12px;color:#c32738;background:#fff;border-radius:8px;';button.after(status);}
  status.textContent='';status.hidden=true;
- try{if(typeof html2pdf!=='function')throw new Error('Motor PDF no disponible');if(saving&&templatePDFCache?.fingerprint===templateFingerprint)await sendGeneratedPDF(templatePDFCache);else await generate();if(saving){status.hidden=false;status.style.color='#22864c';status.textContent='Documento guardado. Puedes verlo en Documentos generados y asignarlo a un cliente cuando quieras.';}}
+ try{if(typeof html2pdf!=='function')throw new Error('Motor PDF no disponible');if(saving&&templatePDFCache?.fingerprint===templateFingerprint)await sendGeneratedPDF(templatePDFCache);else{if(saving)templateFormData=captureTemplateForm(templateKind);await generate();}if(saving){status.hidden=false;status.style.color='#22864c';status.textContent='Documento guardado. '+(templateEditing?.revision>1?'Versión '+templateEditing.revision+'. La anterior se conserva.':'Puedes verlo en Documentos generados y asignarlo a un cliente cuando quieras.');}}
  catch(error){console.error('No se pudo generar el PDF:',error);status.hidden=false;status.style.color='#c32738';status.textContent=(error instanceof Error?error.message:'No se pudo generar el PDF.')+' Tus datos se conservan.';}
  finally{templateRendering=false;if(paper){paper.style.zoom=previousZoom;paper.inert=false;}updateTemplatePreview();templateSaving=false;button.disabled=false;button.textContent=label;if(saveButton)saveButton.disabled=false;}
 }
 
 prepareTemplatePreview();
+
+function templateStatus(message,error=false){
+ let status=document.getElementById('pdf-status');if(!status){status=document.createElement('p');status.id='pdf-status';status.setAttribute('role','status');status.className='no-print';status.style.cssText='width:100%;padding:12px;background:#fff;border-radius:8px;font:14px sans-serif;box-sizing:border-box;';document.querySelector('.template-tools').append(status);}
+ status.hidden=false;status.style.color=error?'#c32738':'#245e3d';status.textContent=message;
+}
+if(templateEditRequested){templatePaper.inert=true;document.getElementById('download-btn').disabled=true;templateStatus('Cargando los datos guardados…');}
+window.addEventListener('beforeunload',event=>{if(templateConnected&&(templatePending||templateSavedFingerprint!==templateFormFingerprint())){event.preventDefault();event.returnValue='';}});

@@ -101,3 +101,13 @@ Excel mantiene las columnas A–L y sus fórmulas y estilos. Agrega M: Cantidad 
 ## Vista en celular
 
 Catálogo y gestión se comprueban en 320, 390 y 768 px. La navegación lateral se cierra con su botón, tocando el fondo o con Escape. Los campos móviles usan 16 px y los controles principales tienen al menos 44 px de alto. Las plantillas permiten ajustar la hoja a la pantalla o ampliarla con desplazamiento dentro de su visor; mantienen habilitado el zoom del navegador. La exportación PDF restaura temporalmente la escala original de la hoja, conserva sus cálculos y luego devuelve la vista del celular.
+
+## Edición y versiones de documentos
+
+Aplicar `supabase/migrations/202611270008_editable_documents.sql` después de la migración 007. Los documentos nuevos guardan sus campos y contenido enriquecido en `document_versions`, una tabla privada para personal autorizado. Los PDF anteriores a esta función conservan Abrir PDF y aparecen como Solo PDF; no se reconstruyen campos a partir de sus imágenes.
+
+En Documentos generados → Editar se recupera la última versión de la plantilla, incluidas filas dinámicas, cantidades, descuentos, textos, fotografías y casillas. Guardar cambios conserva el documento y su cliente y crea un PDF nuevo con una versión creciente; no sobrescribe el archivo anterior. Versiones permite abrir los PDF anteriores. Las fechas de clasificación del documento original se conservan, mientras cada revisión registra la fecha de guardado.
+
+Se valida origen/ventana/sesión en los mensajes, y el contenido enriquecido se reconstruye mediante nodos y atributos permitidos, sin interpretar HTML guardado. Las revisiones usan UUID idempotentes y bloqueo de versión para no pisar cambios de otro equipo. Los fallos de carga mantienen deshabilitada la edición para no guardar una plantilla vacía por error. Cerrar una plantilla con cambios pendientes avisa antes de perderlos.
+
+La papelera conserva todas las revisiones mientras permita restaurar el documento. Al vaciarla se encolan todos sus PDF para borrado recuperable. El respaldo completo incluye las revisiones, sus campos y archivos; rechaza un respaldo si falta algún PDF histórico. Los respaldos previos que no incluían revisiones siguen siendo verificables. Al desplegar esta función se debe recargar la gestión y volver a abrir sus plantillas.

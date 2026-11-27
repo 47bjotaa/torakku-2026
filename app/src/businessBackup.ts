@@ -1,5 +1,5 @@
 import {supabase} from './lib/supabase'
-type Snapshot={schema_version:number;created_at:string;objects:{bucket:string;path:string}[];documents:{storage_path:string}[];[key:string]:unknown}
+type Snapshot={schema_version:number;created_at:string;objects:{bucket:string;path:string}[];documents:{storage_path:string}[];document_versions?:{storage_path:string}[];[key:string]:unknown}
 export async function downloadBusinessBackup(onProgress:(message:string)=>void){
  if(!supabase)throw new Error('Falta configurar Supabase.')
  onProgress('Preparando los datos…')
@@ -11,7 +11,7 @@ export async function downloadBusinessBackup(onProgress:(message:string)=>void){
  const add=async(path:string,bytes:Uint8Array)=>{if(seen.has(path))throw new Error('El respaldo contiene rutas duplicadas.');seen.add(path);const hash=await crypto.subtle.digest('SHA-256',new Uint8Array(bytes));checksums[path]=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');files[path]=bytes}
  await add('data.json',strToU8(JSON.stringify(data,null,2)))
  const registered=new Set(data.objects.filter(o=>o.bucket==='client-documents').map(o=>o.path))
- if(data.documents.some(d=>!registered.has(d.storage_path)))throw new Error('Hay documentos sin su PDF. El respaldo no se marcará como completo.')
+ if([...data.documents,...(data.document_versions??[])].some(d=>!registered.has(d.storage_path)))throw new Error('Hay documentos sin su PDF. El respaldo no se marcará como completo.')
  let size=0
  for(let i=0;i<data.objects.length;i++){
   const object=data.objects[i]

@@ -143,5 +143,36 @@ await assert.rejects(()=>db.query('select public.register_generated_document($1,
 await db.exec(`set request.jwt.claim.sub='${other}';`);
 await assert.rejects(()=>db.query('select public.assign_generated_document($1,$2,$3)',[generatedId,9002,9001]),/no autorizado/);
 await db.exec('reset role;');
+
+// Reapply the current migration after the historical one-off stock fixture.
+await db.exec(await readFile(new URL('../supabase/migrations/202611270008_editable_documents.sql',import.meta.url),'utf8'));
+// Editable forms: immutable history, version conflicts, privacy and complete purge.
+await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`);
+const editableId='00000000-0000-0000-0000-000000000096',revisionId='00000000-0000-0000-0000-000000000095',editableUpload={...upload,id:editableId,filename:'Editable.pdf',storage_path:today.folder+'/'+editableId+'.pdf'},form={version:1,kind:'orden',fields:[],areas:[]};
+await db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['client-documents',editableUpload.storage_path]);
+await db.query('select public.register_editable_document($1,$2,$3)',[JSON.stringify(editableUpload),'orden',JSON.stringify(form)]);
+await db.query('select public.register_editable_document($1,$2,$3)',[JSON.stringify(editableUpload),'orden',JSON.stringify(form)]);
+await db.query('select public.assign_generated_document($1,$2,$3)',[editableId,9001,null]);
+const path2=today.folder+'/'+revisionId+'.pdf',form2={...form,fields:[{tag:'textarea',type:'textarea',value:'Corrección'}]};
+await db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['client-documents',path2]);
+const revisionArgs=[editableId,revisionId,1,path2,'Corregido.pdf',JSON.stringify(form2)];
+await db.query('select public.save_generated_revision($1,$2,$3,$4,$5,$6)',revisionArgs);
+await db.query('select public.save_generated_revision($1,$2,$3,$4,$5,$6)',revisionArgs);
+assert.deepEqual((await db.query('select customer_id,revision,storage_path from public.documents where id=$1',[editableId])).rows[0],{customer_id:9001,revision:2,storage_path:path2});
+assert.equal((await db.query('select count(*)::integer as n from public.document_versions where document_id=$1',[editableId])).rows[0].n,2);
+await assert.rejects(()=>db.query('select public.save_generated_revision($1,$2,$3,$4,$5,$6)',[editableId,'00000000-0000-0000-0000-000000000094',1,path2,'x.pdf',JSON.stringify(form2)]),/cambió/);
+await assert.rejects(()=>db.query('select public.save_generated_revision($1,$2,$3,$4,$5,$6)',[...revisionArgs.slice(0,5),JSON.stringify(form)]),/otros datos/);
+await assert.rejects(()=>db.exec('update public.document_versions set revision=20'),/permission denied/);
+await db.query('delete from storage.objects where name=$1',[editableUpload.storage_path]);assert.equal((await db.query('select count(*)::integer as n from storage.objects where name=$1',[editableUpload.storage_path])).rows[0].n,1);
+const versionBackup=(await db.query('select public.business_backup_snapshot() as data')).rows[0].data;assert.equal(versionBackup.document_versions.length,2);
+await db.exec(`set request.jwt.claim.sub='${other}';`);assert.equal((await db.query('select * from public.document_versions')).rows.length,0);
+await assert.rejects(()=>db.query('select public.save_generated_revision($1,$2,$3,$4,$5,$6)',revisionArgs),/no autorizado/);
+await db.exec(`set request.jwt.claim.sub='${staff}';`);
+await db.query('update public.documents set deleted_at=now() where id=$1',[editableId]);
+const versionPurge=(await db.query('select * from public.queue_document_purge($1)',[[editableId]])).rows;assert.ok(versionPurge.some(r=>r.storage_path===editableUpload.storage_path)&&versionPurge.some(r=>r.storage_path===path2));
+assert.equal((await db.query('select * from public.document_versions where document_id=$1',[editableId])).rows.length,0);
+for(const job of versionPurge)await db.query('delete from storage.objects where name=$1',[job.storage_path]);
+await db.query('select public.complete_document_purge($1)',[versionPurge.map(j=>j.id)]);
+await db.exec('reset role;');
 await db.close()
 console.log('Supabase: migraciones repetibles, acceso privado, usuario autorizado, guardado transaccional, conflictos, sincronización pública, precios y fecha verificados en PostgreSQL aislado.')

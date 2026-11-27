@@ -4,7 +4,7 @@ import {unzipSync,strFromU8} from 'fflate'
 const uid='00000000-0000-0000-0000-000000000001'
 const user={id:uid,aud:'authenticated',role:'authenticated',email:'prueba@example.com',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{},factors:[]}
 const token=(aal='aal1')=>['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:uid,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000),aal,amr:[{method:'password',timestamp:Math.floor(Date.now()/1000)}]})).toString('base64url'),'test-signature'].join('.')
-type DocumentStore={customers:Record<string,unknown>[];documents:Record<string,unknown>[];uploads:number;failOnce:boolean}
+type DocumentStore={versions?:Record<string,unknown>[];customers:Record<string,unknown>[];documents:Record<string,unknown>[];uploads:number;failOnce:boolean}
 async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialStock=null as number|null,documents=undefined as DocumentStore|undefined}={}){
  let assurance='aal1'
  const activeUser={...user,factors:mfa?[{id:'10000000-0000-0000-0000-000000000001',factor_type:'totp',status:'verified',friendly_name:'Prueba MFA',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z'}]:[]}
@@ -29,6 +29,9 @@ async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialSto
   if(documents){
    if(url.pathname==='/rest/v1/customers')return reply(documents.customers)
    if(url.pathname==='/rest/v1/documents')return reply(documents.documents)
+   if(url.pathname==='/rest/v1/document_versions'){
+    const id=url.searchParams.get('document_id')?.replace(/^eq\./,''),revision=url.searchParams.get('revision')?.replace(/^eq\./,'');const rows=(documents.versions??[]).filter(v=>(!id||v.document_id===id)&&(!revision||String(v.revision)===revision)).sort((a,b)=>Number(b.revision)-Number(a.revision));return reply(request.headers()['accept']?.includes('vnd.pgrst.object')?rows[0]:rows)
+   }
    if(url.pathname.startsWith('/storage/v1/object/sign/'))return reply(request.postDataJSON().paths.map((path:string)=>({path,signedURL:'/object/sign/client-documents/'+path+'?token=test'})))
    if(url.pathname.startsWith('/storage/v1/object/client-documents/')&&request.method()==='POST'){documents.uploads++;return reply({Key:'client-documents/test.pdf'})}
   }
@@ -44,11 +47,21 @@ async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialSto
     if(next<0)return reply({message:'No hay stock suficiente'},400)
     partRecord.stock=next;partRecord.version='00000000-0000-0000-0000-'+String(stockSequence++).padStart(12,'0');stockHistory.push({id:String(stockSequence),kind,quantity,before_stock:before,after_stock:next,created_at:new Date().toISOString()});const result={stock:next,version:partRecord.version};stockRequests.set(requestId,result);return reply(result)
    }
-   if(documents&&['register_documents','register_generated_document'].includes(name)){
-    const rows=(name==='register_generated_document'?[{...body.p_document as object,template_key:body.p_template_key}]:body.p_documents) as Record<string,unknown>[]
+   if(documents&&['register_documents','register_generated_document','register_editable_document'].includes(name)){
+    const rows=(name==='register_documents'?body.p_documents:[{...body.p_document as object,template_key:body.p_template_key,editable:name==='register_editable_document',revision:1}]) as Record<string,unknown>[]
     for(const row of rows)if(!documents.documents.some(d=>d.id===row.id))documents.documents.push({...row,deleted_at:null})
+    documents.versions??=[];if(name==='register_editable_document'&&!documents.versions.some(v=>v.id===rows[0].id))documents.versions.push({...rows[0],document_id:rows[0].id,form_data:body.p_form_data,saved_at:new Date().toISOString()})
     if(documents.failOnce){documents.failOnce=false;return reply({message:'Respuesta perdida tras guardar'},500)}
-    return reply(null)
+    return reply(name==='register_editable_document'?{document_id:rows[0].id,revision:1}:null)
+   }
+   if(documents&&name==='save_generated_revision'){
+    documents.versions??=[];const previous=documents.versions.find(v=>v.id===body.p_revision_id)
+    if(previous)return reply({document_id:previous.document_id,revision:previous.revision})
+    const doc=documents.documents.find(d=>d.id===body.p_document_id)!
+    if(doc.revision!==body.p_expected_revision)return reply({message:'El documento cambió en otro equipo. Vuelve a abrir la versión más reciente'},409)
+    const revision=Number(doc.revision)+1;documents.versions.push({id:body.p_revision_id,document_id:doc.id,revision,filename:body.p_filename,storage_path:body.p_storage_path,form_data:body.p_form_data,saved_at:new Date().toISOString()});doc.revision=revision;doc.filename=body.p_filename;doc.storage_path=body.p_storage_path;doc.revision_updated_at=new Date().toISOString()
+    if(documents.failOnce){documents.failOnce=false;return reply({message:'Respuesta perdida tras editar'},500)}
+    return reply({document_id:doc.id,revision})
    }
    if(documents&&name==='assign_generated_document'){const doc=documents.documents.find(d=>d.id===body.p_id)!,client=documents.customers.find(c=>c.id===body.p_customer_id)!;doc.customer_id=client.id;doc.customer_name=client.name;return reply(null)}
    if(documents&&name==='save_customers'){for(const row of body.p_changes as Record<string,unknown>[])documents.customers.push({...row,version:'test-version',created_at:new Date().toISOString()});return reply({})}
@@ -191,12 +204,28 @@ for(const [index,key] of ['orden','imprimir','informe','peritaje'].entries()){
   const documents:DocumentStore={customers:[{id:101,name:'Cliente de prueba',rut:'1-9',phone:'',plate:'',version:'test-version'}],documents:[],uploads:0,failOnce:key==='orden'}
   const {calls}=await backend(page,{documents});await context.route('https://**/*',route=>route.abort());if(key==='orden')await page.setViewportSize({width:390,height:844});await login(page);if(key==='orden')await page.getByRole('button',{name:'Abrir menú',exact:true}).click();await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click()
   const popupPromise=page.waitForEvent('popup');await page.locator('.document-card').nth(index).getByRole('link',{name:'Abrir plantilla'}).click();const template=await popupPromise
-  if(key==='orden')await template.setViewportSize({width:390,height:844});await expect(template.getByRole('button',{name:'Guardar documento',exact:true})).toBeVisible();await template.locator('textarea').first().fill('Documento preparado por Sandra.');await template.getByRole('button',{name:'Guardar documento',exact:true}).click()
+  if(key==='orden')await template.setViewportSize({width:390,height:844});await expect(template.getByRole('button',{name:'Guardar documento',exact:true})).toBeVisible();await template.locator('textarea').first().fill('Documento preparado por Sandra.')
+  if(key==='orden'){await template.locator('#btn-add-row').click();await template.locator('#tabla-trabajos tbody .table-price-input').nth(1).fill('10000');await template.locator('#descuento-input').fill('1000')}
+  if(key==='peritaje')await template.locator('input[type="checkbox"]').first().check()
+  if(key==='informe'){await template.locator('.editable-area').evaluate(el=>{const p=document.createElement('p');p.textContent='Registro fotográfico';const img=document.createElement('img');img.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=';el.append(p,img)})}
+  await template.getByRole('button',{name:'Guardar documento',exact:true}).click()
   if(key==='orden'){await expect(template.locator('#pdf-status')).toContainText('Reintenta sin cerrar');await template.getByRole('button',{name:'Guardar documento',exact:true}).click()}
   await expect(template.locator('#pdf-status')).toContainText('Documento guardado.');expect(documents.documents).toHaveLength(1);expect(documents.uploads).toBe(1);expect(documents.documents[0].customer_id).toBeUndefined()
   await template.close();await page.locator('.document-card').nth(index).getByRole('button',{name:/Ver documentos generados/}).click();await expect(page.getByText('Sin asignar a cliente',{exact:false})).toBeVisible()
   await page.getByRole('button',{name:'Asignar a cliente',exact:true}).click();await page.getByRole('combobox',{name:'Cliente',exact:true}).selectOption('101');await page.getByRole('button',{name:'Confirmar asignación',exact:true}).click();await expect(page.getByRole('status')).toContainText('Documento asignado.')
   expect(calls.filter(c=>c.name==='assign_generated_document')).toHaveLength(1);expect(documents.documents[0].customer_id).toBe(101)
+  const editingPromise=page.waitForEvent('popup');await page.getByRole('button',{name:'Editar',exact:true}).click();const editing=await editingPromise;if(key==='orden')await editing.setViewportSize({width:390,height:844})
+  await expect(editing.getByRole('button',{name:'Guardar cambios',exact:true})).toBeVisible();await expect(editing.locator('textarea').first()).toHaveValue('Documento preparado por Sandra.')
+  if(key==='orden'){await expect(editing.locator('#tabla-trabajos tbody tr')).toHaveCount(2);await expect(editing.locator('#descuento-input')).toHaveValue('$1.000');await expect(editing.locator('#total-display')).toHaveText('$10.710')}
+  if(key==='peritaje')await expect(editing.locator('input[type="checkbox"]').first()).toBeChecked()
+  if(key==='informe'){await expect(editing.locator('.editable-area img')).toHaveCount(1);await expect(editing.locator('.editable-area')).toContainText('Registro fotográfico')}
+  await editing.locator('textarea').first().fill('Documento corregido por Sandra.');if(key==='orden')documents.failOnce=true
+  await editing.getByRole('button',{name:'Guardar cambios',exact:true}).click();if(key==='orden'){await expect(editing.locator('#pdf-status')).toContainText('Reintenta sin cerrar');await editing.getByRole('button',{name:'Guardar cambios',exact:true}).click()}
+  await expect(editing.locator('#pdf-status')).toContainText('Versión 2');expect(documents.documents).toHaveLength(1);expect(documents.documents[0].customer_id).toBe(101);expect(documents.documents[0].revision).toBe(2);expect(documents.versions).toHaveLength(2);expect(documents.uploads).toBe(2);await editing.close()
+  await page.getByRole('button',{name:'Versiones',exact:true}).click();await expect(page.locator('.generated-history a')).toHaveCount(2)
+  const reopenedPromise=page.waitForEvent('popup');await page.getByRole('button',{name:'Editar',exact:true}).click();const reopened=await reopenedPromise;await expect(reopened.getByRole('button',{name:'Guardar cambios',exact:true})).toBeVisible();await expect(reopened.locator('textarea').first()).toHaveValue('Documento corregido por Sandra.')
+  const pdfPromise=reopened.waitForEvent('download');await reopened.locator('#download-btn').click();await (await pdfPromise).saveAs(testInfo.outputPath('editado-'+key+'.pdf'));await reopened.close()
+
   await page.screenshot({path:testInfo.outputPath('generados-'+key+'.png'),fullPage:true,animations:'disabled'})
   if(key==='orden')await page.getByRole('button',{name:'Abrir menú',exact:true}).click();await page.locator('nav').getByRole('button',{name:'Clientes',exact:true}).click();await page.getByLabel('Buscar',{exact:true}).fill('Cliente de prueba');await expect(page.locator('.archive-files a')).toHaveCount(1)
  })
@@ -230,3 +259,25 @@ for(const filename of ['Ot.html','OT para Imprimir.html','informe tecnico.html',
   const downloading=page.waitForEvent('download');await page.locator('#download-btn').click();const download=await downloading;await download.saveAs(testInfo.outputPath('celular.pdf'));await expect(page.locator('#download-btn')).toBeEnabled();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);await context.close()
  })
 }
+
+
+test('documento antiguo conserva PDF y no ofrece edición sin datos originales',async({page})=>{
+ const documents:DocumentStore={customers:[],documents:[{id:'00000000-0000-0000-0000-000000000091',customer_name:'Documento sin asignar',filename:'Anterior.pdf',storage_path:'legacy/anterior.pdf',document_date:'2026-11-27',template_key:'orden',editable:false,revision:1}],uploads:0,failOnce:false};await backend(page,{documents});await login(page);await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click();await page.locator('.document-card').first().getByRole('button',{name:/Ver documentos generados/}).click();await expect(page.getByRole('button',{name:'Editar',exact:true})).toBeDisabled();await expect(page.getByRole('link',{name:'Abrir PDF',exact:true})).toBeVisible()
+})
+
+
+test('dos ediciones simultáneas no sobrescriben cambios y conservan el texto pendiente',async({page,context})=>{
+ test.setTimeout(45000)
+ const documents:DocumentStore={customers:[],documents:[],uploads:0,failOnce:false};await backend(page,{documents});await context.route('https://**/*',route=>route.abort());await login(page);await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click()
+ const initialPromise=page.waitForEvent('popup');await page.locator('.document-card').first().getByRole('link',{name:'Abrir plantilla'}).click();const initial=await initialPromise;await expect(initial.getByRole('button',{name:'Guardar documento',exact:true})).toBeVisible();await initial.locator('textarea').first().fill('Versión inicial');await initial.getByRole('button',{name:'Guardar documento',exact:true}).click();await expect(initial.locator('#pdf-status')).toContainText('Documento guardado.');await initial.close();await page.locator('.document-card').first().getByRole('button',{name:/Ver documentos generados/}).click()
+ const firstPromise=page.waitForEvent('popup');await page.getByRole('button',{name:'Editar',exact:true}).click();const first=await firstPromise;await expect(first.getByRole('button',{name:'Guardar cambios',exact:true})).toBeVisible()
+ const secondPromise=page.waitForEvent('popup');await page.getByRole('button',{name:'Editar',exact:true}).click();const second=await secondPromise;await expect(second.getByRole('button',{name:'Guardar cambios',exact:true})).toBeVisible()
+ await first.locator('textarea').first().fill('Cambio confirmado');await first.getByRole('button',{name:'Guardar cambios',exact:true}).click();await expect(first.locator('#pdf-status')).toContainText('Versión 2')
+ await second.locator('textarea').first().fill('Cambio pendiente que debe conservarse');await second.getByRole('button',{name:'Guardar cambios',exact:true}).click();await expect(second.locator('#pdf-status')).toContainText('cambió en otro equipo');await expect(second.locator('textarea').first()).toHaveValue('Cambio pendiente que debe conservarse');expect(documents.documents[0].revision).toBe(2);expect(documents.versions).toHaveLength(2);await first.close();await second.close()
+})
+
+test('contenido editable rechaza HTML ejecutable y fotografías con direcciones peligrosas',async({page})=>{
+ await page.route('https://**/*',route=>route.abort());await page.goto('/plantillas/informe%20tecnico.html')
+ const results=await page.evaluate(()=>{const w=window as unknown as {templateRichFragment:(nodes:unknown[],budget:{left:number})=>DocumentFragment};return ['script','iframe','img'].map(tag=>{try{w.templateRichFragment([{tag,src:'javascript:window.injected=true',children:[]}],{left:20});return false}catch{return true}})})
+ expect(results).toEqual([true,true,true]);expect(await page.evaluate(()=>Boolean((window as unknown as {injected:unknown}).injected))).toBe(false)
+})
