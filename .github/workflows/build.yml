@@ -33,6 +33,7 @@ jobs:
       - run: node scripts/check-dev-assets.mjs
       - run: node scripts/check-security-headers.mjs
       - run: python scripts/check-backup.py
+      - run: python scripts/check-legacy-import.py
       - run: npm audit --audit-level=moderate
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test

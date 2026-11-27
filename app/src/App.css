@@ -42,3 +42,5 @@
 @media(max-width:760px){.sidebar{max-height:100dvh;overflow-y:auto}.part-editor-heading{position:sticky;top:0;z-index:3;background:#141414}:root[data-theme="light"] .part-editor-heading{background:#fff}}
 
 .generated-history{display:grid;gap:10px;padding:18px 0}.generated-history a{justify-content:flex-start;white-space:normal;overflow-wrap:anywhere}.generated-history h3{font-size:15px;margin:0 0 8px}.generated-document-main .button:disabled{opacity:.45;cursor:not-allowed}
+
+.client-view-tabs{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 24px}.client-view-tabs .button{min-height:44px}.client-view-tabs span{font-weight:400;opacity:.8}.client-view-tabs+.archive-note{margin-top:0}@media(max-width:600px){.client-view-tabs .button{flex:1;justify-content:center;padding:12px;font-size:13px}}

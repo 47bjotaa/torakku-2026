@@ -3,8 +3,8 @@ import {supabase} from './lib/supabase'
 import {archivePeriod,chileDate} from './archiveDates'
 import type {TemplateKey} from './documentTemplates'
 import {validateTemplateDraft,type TemplateFormData,type EditableDocument} from './templateDraft'
-type CloudDocument={editable?:boolean;revision?:number;revision_updated_at?:string;created_at?:string;template_key?:TemplateKey;id:string;customer_name:string;customer_id:number|null;filename:string;storage_path:string;document_date:string;deleted_at:string|null}
-export type ArchiveFile={editable:boolean;revision:number;createdAt?:string;date:string;templateKey?:TemplateKey;id:string;year:string;month:number;client:string;customerId?:number;filename:string;url:string;path:string;deleted:boolean}
+type CloudDocument={legacy_reference?:string|null;editable?:boolean;revision?:number;revision_updated_at?:string;created_at?:string;template_key?:TemplateKey;id:string;customer_name:string;customer_id:number|null;filename:string;storage_path:string;document_date:string;deleted_at:string|null}
+export type ArchiveFile={historical:boolean;dateUncertain:boolean;editable:boolean;revision:number;createdAt?:string;date:string;templateKey?:TemplateKey;id:string;year:string;month:number;client:string;customerId?:number;filename:string;url:string;path:string;deleted:boolean}
 type Uploaded={id:string;customer_name:string;customer_id?:number;filename:string;storage_path:string;document_date:string}
 export function useClientArchive(){
  const[files,setFiles]=useState<ArchiveFile[]>([]),[ready,setReady]=useState(false),[error,setError]=useState(''),[currentDate,setCurrentDate]=useState(chileDate),[pendingPurges,setPendingPurges]=useState(0)
@@ -20,7 +20,7 @@ export function useClientArchive(){
   const jobs=await supabase.from('document_purge_jobs').select('id',{count:'exact',head:true})
   if(jobs.error)throw new Error('Falta aplicar la actualización de seguridad en Supabase.')
   if(current!==generation.current)return
-  signedCache.current={key,urls,at:reuse?signedCache.current.at:Date.now()};setPendingPurges(jobs.count??0);setFiles(rows.map(r=>({id:r.id,editable:Boolean(r.editable),revision:r.revision??1,date:r.document_date,createdAt:r.revision_updated_at??r.created_at,templateKey:r.template_key,...archivePeriod(r.document_date),client:r.customer_name,customerId:r.customer_id??undefined,filename:r.filename,url:urls[r.storage_path]??'',path:r.storage_path,deleted:Boolean(r.deleted_at)})));setReady(true);setError('')
+  signedCache.current={key,urls,at:reuse?signedCache.current.at:Date.now()};setPendingPurges(jobs.count??0);setFiles(rows.map(r=>({id:r.id,historical:Boolean(r.legacy_reference),dateUncertain:Boolean(r.legacy_reference?.startsWith('sin-fecha/')),editable:Boolean(r.editable),revision:r.revision??1,date:r.document_date,createdAt:r.revision_updated_at??r.created_at,templateKey:r.template_key,...archivePeriod(r.document_date),client:r.customer_name,customerId:r.customer_id??undefined,filename:r.filename,url:urls[r.storage_path]??'',path:r.storage_path,deleted:Boolean(r.deleted_at)})));setReady(true);setError('')
  }
  useEffect(()=>{let active=true;const update=()=>{setCurrentDate(chileDate());if(!writing.current)void refresh().catch(e=>{if(active)setError(e.message)})};update();const timer=window.setInterval(update,30000);window.addEventListener('focus',update);return()=>{active=false;generation.current++;window.clearInterval(timer);window.removeEventListener('focus',update)}},[])
  async function addFiles(incoming:File[],date:string,client:string,customerId?:number,templateKey?:TemplateKey,formData?:TemplateFormData,editing?:EditableDocument){
