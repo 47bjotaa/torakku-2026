@@ -735,43 +735,6 @@
             catch { alert('No se pudo generar el PDF. Tus datos siguen en la plantilla.'); }
             finally { generating = false; }
         });
-        // La plantilla solo intercambia el PDF con su página de gestión del mismo origen.
-        const integrated = new URLSearchParams(location.search).get('integrated') === '1' && parent !== window;
-        let session = '';
-        const send = (data, transfer = []) => parent.postMessage({ ...data, session }, location.origin, transfer);
-        if (integrated) {
-            document.querySelector('.no-print-area').style.display = 'none';
-            document.addEventListener('input', () => { if (session && !generating) send({type:'torakku-order-dirty'}); });
-            document.addEventListener('click', event => {
-                if (session && !generating && event.target.closest('#btn-add-row, .btn-delete')) send({type:'torakku-order-dirty'});
-            });
-            window.addEventListener('message', async event => {
-                if (event.origin !== location.origin || event.source !== parent) return;
-                const data = event.data;
-                if (!data || typeof data !== 'object') return;
-                if (data.type === 'torakku-order-init' && !session && typeof data.session === 'string') {
-                    session = data.session;
-                    const customer = data.customer || {};
-                    for (const [id, value] of Object.entries({'client-name':customer.name,'client-phone':customer.phone,'client-rut':customer.rut,'client-plate':customer.plate,'entry-date':data.date})) {
-                        const input = document.getElementById(id);
-                        input.value = typeof value === 'string' ? value.slice(0,180) : '';
-                    }
-                    document.getElementById('client-name').readOnly = true;
-                    send({type:'torakku-order-ready'});
-                }
-                if (data.type !== 'torakku-order-pdf' || data.session !== session || !session || typeof data.requestId !== 'string' || generating) return;
-                generating = true;
-                try {
-                    const number = document.getElementById('ot-number').value.trim();
-                    if (!number) throw new Error('Escribe el número de la orden antes de generar el PDF.');
-                    const blob = await generateOrderPDF(true);
-                    const bytes = await blob.arrayBuffer();
-                    send({type:'torakku-order-result',requestId:data.requestId,filename:'OT_'+number.replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,60)+'.pdf',bytes},[bytes]);
-                } catch (error) {
-                    send({type:'torakku-order-error',requestId:data.requestId,message:error.message || 'No se pudo generar el PDF.'});
-                } finally { generating = false; }
-            });
-        }
     </script>
 </body>
 </html>

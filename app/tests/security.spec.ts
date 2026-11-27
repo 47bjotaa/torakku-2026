@@ -152,37 +152,13 @@ test('stock cero se identifica por cantidad e icono además del color',async({pa
 })
 
 
-test('orden se guarda por cliente, reintenta sin duplicar y otro equipo la consulta',async({page,browser},testInfo)=>{
- test.setTimeout(90000)
- const documents:DocumentStore={customers:[{id:101,name:'Transportes Prueba',rut:'12.345.678-5',phone:'+56912345678',plate:'ABCD12',version:'test-version'}],documents:[],uploads:0,failOnce:true}
- const {calls}=await backend(page,{documents});await login(page)
- const context=await browser.newContext(),carlos=await context.newPage();await carlos.clock.install();await backend(carlos,{documents});await login(carlos);await carlos.locator('nav').getByRole('button',{name:'Clientes',exact:true}).click();await carlos.getByLabel('Buscar',{exact:true}).fill('Transportes Prueba');await expect(carlos.getByRole('link',{name:/OT_OT-77/})).toHaveCount(0)
- await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click();await page.getByRole('button',{name:'Crear orden',exact:true}).click()
- await page.getByRole('button',{name:/Transportes Prueba/}).click()
- const form=page.frameLocator('iframe[title="Plantilla de orden de trabajo"]')
- await expect(form.getByLabel('Nombre Cliente',{exact:true})).toHaveValue('Transportes Prueba')
- await expect(form.getByLabel('Nombre Cliente',{exact:true})).toHaveAttribute('readonly','')
- await expect(form.getByLabel('RUT',{exact:true})).toHaveValue('12.345.678-5')
- await form.getByLabel('Número de orden').fill('OT-77')
- await form.locator('#obs-textarea').fill('Revisión de prueba para Carlos.')
- await page.getByRole('button',{name:'Volver a documentos'}).click();await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('button',{name:'Seguir editando'}).click();await expect(form.locator('#obs-textarea')).toHaveValue('Revisión de prueba para Carlos.')
- await page.getByRole('button',{name:'Guardar en el sistema',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Reintenta sin cerrar')
- expect(documents.documents).toHaveLength(1);expect(documents.uploads).toBe(1)
- await page.getByRole('button',{name:'Guardar en el sistema',exact:true}).click();await expect(page.getByRole('status')).toContainText('Guardado en Clientes')
- expect(documents.documents).toHaveLength(1);expect(documents.uploads).toBe(1)
- const saves=calls.filter(c=>c.name==='register_documents');expect(saves).toHaveLength(2);expect(saves[0].body).toEqual(saves[1].body)
- expect(documents.documents[0]).toMatchObject({customer_id:101,customer_name:'Transportes Prueba',filename:'OT_OT-77.pdf'})
- const downloading=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar PDF',exact:true}).click();const download=await downloading,path=testInfo.outputPath('orden-integrada.pdf');await download.saveAs(path);expect((await readFile(path)).subarray(0,5).toString()).toBe('%PDF-')
- await page.screenshot({path:testInfo.outputPath('orden-guardada.png'),fullPage:true,animations:'disabled'})
- await carlos.clock.fastForward(31000);await expect(carlos.getByRole('link',{name:/OT_OT-77/})).toBeVisible()
- await page.getByRole('button',{name:'Ver en Clientes',exact:true}).click();await expect(page.getByRole('link',{name:/OT_OT-77/})).toBeVisible()
- await context.close()
-})
-
-test('orden permite crear el cliente antes de completar la plantilla',async({page})=>{
- const documents:DocumentStore={customers:[],documents:[],uploads:0,failOnce:false};const {calls}=await backend(page,{documents});await login(page)
- await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click();await page.getByRole('button',{name:'Crear orden',exact:true}).click();await page.getByRole('button',{name:'Nuevo cliente',exact:true}).click()
- await page.getByLabel('Cliente o empresa',{exact:true}).fill('Nuevo transporte');await page.getByLabel('RUT',{exact:true}).fill('1-9');await page.getByRole('button',{name:'Crear cliente y continuar',exact:true}).click()
- await expect(page.frameLocator('iframe').getByLabel('Nombre Cliente',{exact:true})).toHaveValue('Nuevo transporte')
- expect(calls.filter(c=>c.name==='save_customers')).toHaveLength(1);expect(documents.customers).toHaveLength(1)
+test('los cuatro documentos abren directamente su plantilla original',async({page,context})=>{
+ await context.route('https://**/*',route=>route.abort());await backend(page);await login(page)
+ await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click()
+ await expect(page.getByRole('button',{name:'Crear orden',exact:true})).toHaveCount(0);await expect(page.locator('iframe')).toHaveCount(0)
+ const cards=page.locator('.document-card');await expect(cards).toHaveCount(4)
+ for(let i=0;i<4;i++){
+  const popupPromise=page.waitForEvent('popup');await cards.nth(i).getByRole('link',{name:'Abrir plantilla'}).click();const popup=await popupPromise
+  await expect(popup.locator('#download-btn')).toBeVisible();expect(popup.url()).not.toContain('integrated');await popup.close()
+ }
 })

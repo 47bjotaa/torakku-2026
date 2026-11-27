@@ -10,7 +10,7 @@ const decode=value=>value.replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").re
 for(const filename of (await readdir(new URL('public/plantillas/',root))).filter(f=>f.endsWith('.html'))){
  const content=(await readFile(new URL('public/plantillas/'+filename,root),'utf8')).replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'),csp=header('/plantillas/'+filename,'Content-Security-Policy')
  if(filename.includes(' '))assert.equal(header('/plantillas/'+encodeURIComponent(filename),'Content-Security-Policy'),csp,'Falta la cabecera para el nombre con espacios codificado')
- assert.ok(csp.includes(filename==='Ot.html'?"frame-ancestors 'self'":"frame-ancestors 'none'"));assert.ok(csp&&!csp.includes("script-src 'self' 'unsafe-inline'"));assert.ok(!content.includes('cdnjs.cloudflare.com'));assert.ok(content.includes('/vendor/html2pdf.bundle.min.js'))
+ assert.ok(csp.includes("frame-ancestors 'none'"));assert.ok(csp&&!csp.includes("script-src 'self' 'unsafe-inline'"));assert.ok(!content.includes('cdnjs.cloudflare.com'));assert.ok(content.includes('/vendor/html2pdf.bundle.min.js'))
  const scripts=[...content.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(value=>value.trim())
  const handlers=[...content.matchAll(/\bon\w+\s*=\s*(["'])(.*?)\1/gis)].map(m=>decode(m[2]))
  for(const source of [...scripts,...handlers])assert.ok(csp.includes("'sha256-"+createHash('sha256').update(source).digest('base64')+"'"),'Falta actualizar un hash CSP: '+filename)
