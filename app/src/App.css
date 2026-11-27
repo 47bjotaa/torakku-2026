@@ -44,3 +44,11 @@
 .generated-history{display:grid;gap:10px;padding:18px 0}.generated-history a{justify-content:flex-start;white-space:normal;overflow-wrap:anywhere}.generated-history h3{font-size:15px;margin:0 0 8px}.generated-document-main .button:disabled{opacity:.45;cursor:not-allowed}
 
 .client-view-tabs{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 24px}.client-view-tabs .button{min-height:44px}.client-view-tabs span{font-weight:400;opacity:.8}.client-view-tabs+.archive-note{margin-top:0}@media(max-width:600px){.client-view-tabs .button{flex:1;justify-content:center;padding:12px;font-size:13px}}
+.button.secondary.document-action-open,:root[data-theme="light"] .button.secondary.document-action-open{background:#1d4ed8;border-color:#3b82f6;color:#fff}
+.button.secondary.document-action-edit,:root[data-theme="light"] .button.secondary.document-action-edit{background:#047857;border-color:#10b981;color:#fff}
+.button.secondary.document-action-assign,:root[data-theme="light"] .button.secondary.document-action-assign{background:#6d28d9;border-color:#8b5cf6;color:#fff}
+.button.secondary.document-action-open:hover,:root[data-theme="light"] .button.secondary.document-action-open:hover{background:#1e40af}
+.button.secondary.document-action-edit:hover,:root[data-theme="light"] .button.secondary.document-action-edit:hover{background:#065f46}
+.button.secondary.document-action-assign:hover,:root[data-theme="light"] .button.secondary.document-action-assign:hover{background:#5b21b6}
+.button:is(.document-action-open,.document-action-edit,.document-action-assign):focus-visible{outline:3px solid #fb7185;outline-offset:3px}
+.button:is(.document-action-edit,.document-action-assign):disabled{opacity:.45;cursor:not-allowed}

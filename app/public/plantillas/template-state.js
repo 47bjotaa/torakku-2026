@@ -27,6 +27,7 @@ function captureTemplateForm(kind){
  const budget={left:10000};
  const state={version:1,kind,fields:[...root.querySelectorAll('input,textarea')].map(input=>({tag:input.tagName.toLowerCase(),type:input.type,value:input.value,checked:Boolean(input.checked)})),areas:[...root.querySelectorAll('[contenteditable="true"]')].map(area=>templateRichNodes(area,budget))};
  const rows=root.querySelector('#tabla-trabajos tbody');if(rows&&kind==='orden'){if(rows.rows.length>200)throw new Error('La orden admite hasta 200 filas editables.');state.rows=rows.rows.length;}
+ if(kind==='cotizacion'){const items=root.querySelector('#items');if(!items||items.rows.length<1||items.rows.length>150)throw new Error('La cotización admite entre 1 y 150 ítems.');state.rows=items.rows.length;}
  if(state.fields.length>512||state.areas.length>20||state.fields.some(field=>field.value.length>100000))throw new Error('El documento contiene demasiados campos o texto.');
  if(new TextEncoder().encode(JSON.stringify(state)).length>5*1024*1024)throw new Error('Las fotografías y campos superan 5 MB. Reduce el tamaño de las imágenes para guardar una versión editable.');
  return state;
@@ -50,6 +51,10 @@ function templateRichFragment(nodes,budget,depth=0){
 function restoreTemplateForm(state,kind){
  if(!state||state.version!==1||state.kind!==kind||!Array.isArray(state.fields)||!Array.isArray(state.areas)||state.fields.length>512||state.areas.length>20)throw new Error('Los datos guardados no corresponden a esta plantilla.');
  const root=templatePaper,rows=root.querySelector('#tabla-trabajos tbody');
+ if(kind==='cotizacion'){
+  const items=root.querySelector('#items');if(!items||!Number.isInteger(state.rows)||state.rows<1||state.rows>150||typeof agregarItem!=='function')throw new Error('Los ítems guardados no son válidos.');
+  items.replaceChildren();for(let i=0;i<state.rows;i++)agregarItem({},false);
+ }
  if(rows&&kind==='orden'){
   if(!Number.isInteger(state.rows)||state.rows<0||state.rows>200||typeof addRow!=='function')throw new Error('La tabla guardada no es válida.');
   rows.replaceChildren();for(let i=0;i<state.rows;i++)addRow();
@@ -62,4 +67,5 @@ function restoreTemplateForm(state,kind){
  areas.forEach((area,index)=>area.replaceChildren(fragments[index]));
  for(const input of inputs)if(input.tagName==='TEXTAREA')input.dispatchEvent(new Event('input',{bubbles:true}));
  if(typeof calcularTotal==='function')calcularTotal();
+ if(kind==='cotizacion'&&typeof recalcular==='function')recalcular();
 }

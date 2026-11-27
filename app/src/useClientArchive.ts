@@ -99,5 +99,5 @@ export function useClientArchive(){
    try{await refresh()}catch{setError('Papelera vaciada. Actualiza el archivo.')}
   }finally{writing.current=false}
  }
- return {saveEditable,loadEditable,versionHistory,assignGenerated,generated:files.filter(file=>!file.deleted&&file.templateKey),emptyTrash,pendingPurges,archive:files.filter(file=>!file.deleted&&(!file.templateKey||file.customerId)),trash:files.filter(file=>file.deleted),moveToTrash:(id:string)=>setDeleted(id,true),restoreFile:(id:string)=>setDeleted(id,false),currentDate,ready,error,addFiles}
+ return {refresh,saveEditable,loadEditable,versionHistory,assignGenerated,generated:files.filter(file=>!file.deleted&&file.templateKey),emptyTrash,pendingPurges,archive:files.filter(file=>!file.deleted&&(!file.templateKey||file.customerId)),trash:files.filter(file=>file.deleted),moveToTrash:(id:string)=>setDeleted(id,true),restoreFile:(id:string)=>setDeleted(id,false),currentDate,ready,error,addFiles}
 }

@@ -1,0 +1,4 @@
+img.brand-emblem{display:inline-block!important;width:.8em!important;height:.9em!important;max-width:none!important;vertical-align:-.12em;object-fit:contain;margin:0 .015em;padding:0;border:0;border-radius:0;flex-shrink:0}
+:root[data-theme="light"] img.brand-emblem{filter:brightness(.6)}
+.document-title img.brand-emblem,.logo-text img.brand-emblem{filter:brightness(.7)}
+.pub-art-brand img.brand-emblem{opacity:.2}

@@ -37,7 +37,7 @@ function useCollection<T extends {id:number}>(table:string,from:(row:Row)=>T){
   saving.current=true;generation.current++
   try{const result=await supabase.rpc('reverse_cash_movement',{p_id:id});if(result.error)throw new Error('No se pudo confirmar la anulación. Puedes reintentar sin duplicarla.');try{await refresh()}catch{setError('Anulación confirmada. Actualiza para verla.')}}finally{saving.current=false}
  }
- return [items,save,error,ready,reverse] as const
+ return [items,save,error,ready,reverse,refresh] as const
 }
 const customerFrom=(r:Row):CloudCustomer=>({id:Number(r.id),name:String(r.name),rut:String(r.rut||''),phone:String(r.phone||''),plate:String(r.plate||''),createdAt:String(r.created_at),deletedAt:r.deleted_at?String(r.deleted_at):undefined})
 const movementFrom=(r:Row):CloudMovement=>({id:Number(r.id),detail:String(r.description),amount:Number(r.amount),date:String(r.movement_date).split('-').reverse().join('-'),reversesId:r.reverses_movement_id?Number(r.reverses_movement_id):undefined,requestId:r.request_id?String(r.request_id):undefined})

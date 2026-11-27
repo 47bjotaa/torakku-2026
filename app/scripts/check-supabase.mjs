@@ -146,6 +146,7 @@ await db.exec('reset role;');
 
 // Reapply the current migration after the historical one-off stock fixture.
 await db.exec(await readFile(new URL('../supabase/migrations/202611270008_editable_documents.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../supabase/migrations/202611270009_quotation_template.sql',import.meta.url),'utf8'));
 // Editable forms: immutable history, version conflicts, privacy and complete purge.
 await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`);
 const editableId='00000000-0000-0000-0000-000000000096',revisionId='00000000-0000-0000-0000-000000000095',editableUpload={...upload,id:editableId,filename:'Editable.pdf',storage_path:today.folder+'/'+editableId+'.pdf'},form={version:1,kind:'orden',fields:[],areas:[]};
@@ -174,5 +175,53 @@ assert.equal((await db.query('select * from public.document_versions where docum
 for(const job of versionPurge)await db.query('delete from storage.objects where name=$1',[job.storage_path]);
 await db.query('select public.complete_document_purge($1)',[versionPurge.map(j=>j.id)]);
 await db.exec('reset role;');
+await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`);
+const quoteId='00000000-0000-0000-0000-000000000091',quote={...upload,id:quoteId,filename:'Cotizacion.pdf',storage_path:today.folder+'/'+quoteId+'.pdf'};
+await db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['client-documents',quote.storage_path]);
+await db.query('select public.register_editable_document($1,$2,$3)',[JSON.stringify(quote),'cotizacion',JSON.stringify({version:1,kind:'cotizacion',fields:[],areas:[],rows:1})]);
+assert.deepEqual((await db.query('select template_key,editable,revision from public.documents where id=$1',[quoteId])).rows[0],{template_key:'cotizacion',editable:true,revision:1});
+await db.query('select public.assign_generated_document($1,$2,$3)',[quoteId,9001,null]);
+await db.exec(`set request.jwt.claim.sub='${other}';`);assert.equal((await db.query('select * from public.document_versions where document_id=$1',[quoteId])).rows.length,0);
+await db.exec('reset role;');
+await db.exec(await readFile(new URL('../supabase/migrations/202611270010_shared_client_workspace.sql',import.meta.url),'utf8'));
+await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`);
+const sharedCustomers=[{id:9101,name:'Transportes Prueba · 12.345.678-5',rut:'12.345.678-5',phone:'912345678',plate:''},{id:9102,name:'Transportes Prueba · 11.111.111-1',rut:'11.111.111-1',phone:'',plate:''}];
+const groupKey='transportes prueba',vehicle={id:'vehicle-one',groupKey,model:'Vito',plate:'ABCD12',billingId:9101};
+const sharedPayload={vehicles:[vehicle],links:{},deletedGroups:[]};
+const requestId='00000000-0000-0000-0000-000000000080';
+const args=[0,JSON.stringify(sharedPayload),JSON.stringify(sharedCustomers),'{}',requestId];
+assert.equal((await db.query('select public.save_client_workspace($1,$2,$3,$4,$5) as r',args)).rows[0].r.revision,1);
+assert.equal((await db.query('select public.save_client_workspace($1,$2,$3,$4,$5) as r',args)).rows[0].r.revision,1);
+assert.equal((await db.query('select count(*)::integer n from public.customers where id in (9101,9102)')).rows[0].n,2);
+await assert.rejects(()=>db.query('select public.save_client_workspace($1,$2,$3,$4,$5)',[0,JSON.stringify(sharedPayload),'[]','{}','00000000-0000-0000-0000-000000000079']),/cambió/);
+await assert.rejects(()=>db.query('select public.save_client_workspace($1,$2,$3,$4,$5)',[1,JSON.stringify({...sharedPayload,vehicles:[vehicle,{...vehicle,id:'two'}]}),'[]','{}','00000000-0000-0000-0000-000000000078']),/repetid/);
+const sharedLink={groupKey,vehicleId:vehicle.id,billingId:9102},linkedPayload={...sharedPayload,links:{[quoteId]:sharedLink}};
+await db.query('select public.save_client_workspace($1,$2,$3,$4,$5)',[1,JSON.stringify(linkedPayload),'[]',JSON.stringify({[quoteId]:{customerId:9001,revision:1}}),'00000000-0000-0000-0000-000000000077']);
+assert.equal((await db.query('select customer_id from public.documents where id=$1',[quoteId])).rows[0].customer_id,9102);
+assert.equal((await db.query('select storage_path from public.documents where id=$1',[quoteId])).rows[0].storage_path,quote.storage_path);
+const sharedId='00000000-0000-0000-0000-000000000076',sharedDoc={...upload,id:sharedId,filename:'Compartido.pdf',storage_path:today.folder+'/'+sharedId+'.pdf'},sharedForm={version:1,kind:'cotizacion',fields:[],areas:[],rows:1};
+await db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['client-documents',sharedDoc.storage_path]);
+const sharedArgs=[JSON.stringify(sharedDoc),'cotizacion',JSON.stringify(sharedForm),null,JSON.stringify(sharedLink),2,sharedId];
+assert.equal((await db.query('select public.save_workspace_document($1,$2,$3,$4,$5,$6,$7) as r',sharedArgs)).rows[0].r.revision,1);
+assert.equal((await db.query('select public.save_workspace_document($1,$2,$3,$4,$5,$6,$7) as r',sharedArgs)).rows[0].r.revision,1);
+assert.equal((await db.query('select revision from public.client_workspace where id')).rows[0].revision,3);
+const editSharedId='00000000-0000-0000-0000-000000000075',sharedEdit={...sharedDoc,id:editSharedId,storage_path:today.folder+'/'+editSharedId+'.pdf'};
+await db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['client-documents',sharedEdit.storage_path]);
+await db.query('select public.save_workspace_document($1,$2,$3,$4,$5,$6,$7)',[JSON.stringify(sharedEdit),'cotizacion',JSON.stringify(sharedForm),JSON.stringify({id:sharedId,revision:1}),JSON.stringify(sharedLink),3,editSharedId]);
+assert.equal((await db.query('select revision,customer_id from public.documents where id=$1',[sharedId])).rows[0].revision,2);
+assert.equal((await db.query('select count(*)::integer n from public.document_versions where document_id=$1',[sharedId])).rows[0].n,2);
+const lateId='00000000-0000-0000-0000-000000000074',late={...sharedDoc,id:lateId,storage_path:today.folder+'/'+lateId+'.pdf'};
+await db.query('insert into storage.objects(bucket_id,name)values($1,$2)',['client-documents',late.storage_path]);
+await assert.rejects(()=>db.query('select public.save_workspace_document($1,$2,$3,$4,$5,$6,$7)',[JSON.stringify(late),'cotizacion',JSON.stringify(sharedForm),JSON.stringify({id:sharedId,revision:1}),JSON.stringify(sharedLink),4,lateId]),/cambió/);
+await assert.rejects(()=>db.query('select public.save_workspace_document($1,$2,$3,$4,$5,$6,$7)',[JSON.stringify(late),'cotizacion',JSON.stringify(sharedForm),null,JSON.stringify({...sharedLink,billingId:9002}),4,lateId]),/RUT/);
+assert.equal((await db.query('select count(*)::integer n from public.documents where id=$1',[lateId])).rows[0].n,0);
+assert.equal((await db.query('select revision from public.client_workspace where id')).rows[0].revision,4);
+const sharedBackup=(await db.query('select public.business_backup_snapshot() as data')).rows[0].data;
+assert.equal(sharedBackup.client_workspace[0].revision,4);assert.ok(sharedBackup.client_workspace_requests.length>=4);assert.ok(sharedBackup.document_versions.some(v=>v.document_id===sharedId));
+await db.exec(`set request.jwt.claim.sub='${other}';`);
+await assert.rejects(()=>db.query('select public.get_client_workspace()'),/no autorizado/);
+assert.equal((await db.query('select * from public.client_workspace')).rows.length,0);
+await assert.rejects(()=>db.exec('update public.client_workspace set revision=0'),/permission denied/);
+await db.exec('reset role;set role anon;');await assert.rejects(()=>db.query('select public.get_client_workspace()'),/permission denied/);await db.exec('reset role;');
 await db.close()
 console.log('Supabase: migraciones repetibles, acceso privado, usuario autorizado, guardado transaccional, conflictos, sincronización pública, precios y fecha verificados en PostgreSQL aislado.')

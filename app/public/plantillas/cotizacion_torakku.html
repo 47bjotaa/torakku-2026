@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cotización Torakku</title><link rel="icon" type="image/png" href="/favicon-tk.png">
+<script src="/vendor/html2pdf.bundle.min.js"></script>
+<style>
+:root { --torakku-red: #e30613; --border-gray: #888888; }
+body { font-family: Arial, sans-serif; background-color: #f0f2f5; padding: 20px; margin: 0; }
+.container { max-width: 1000px; margin: 20px auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+#cotizacion-completa.pdf-printing { width: 100% !important; min-width: 0 !important; max-width: none !important; box-sizing: border-box; margin: 0 !important; padding: 30px !important; box-shadow: none; border-radius: 0; }
+.header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+.logo-text { font-size: 38px; font-weight: 900; color: black; font-family: 'Arial Black', sans-serif; margin: 0; }
+.logo-text span { color: var(--torakku-red); }
+.company-info { font-size: 12px; line-height: 1.4; margin-top: 10px; color: #333; }
+.header-right { text-align: right; }
+.cotizacion-box { border: 2px solid var(--border-gray); padding: 15px; text-align: center; width: 220px; margin-bottom: 10px; }
+.cotizacion-box h2 { margin: 0; font-size: 20px; letter-spacing: 1px; }
+.cotizacion-box p { margin: 5px 0 0; font-weight: bold; font-size: 16px; }
+.fecha-debajo { text-align: right; font-size: 13px; margin-bottom: 10px; }
+.fecha-debajo input { border: 1px solid #ccc; padding: 4px; border-radius: 4px; font-weight: bold; }
+.client-table { width: 100%; border: 1.5px solid #444; border-collapse: collapse; margin-bottom: 25px; }
+.client-table td { border: 1px solid #444; padding: 8px; font-size: 13px; }
+.label-cell { background-color: #f2f2f2; font-weight: bold; width: 110px; }
+.label-fono { background-color: #f2f2f2; font-weight: bold; width: 60px; text-align: center; }
+.input-data { border: none; width: 100%; font-weight: bold; text-transform: uppercase; outline: none; background: transparent; }
+.col-rut-contacto { width: 40%; }
+.col-fono-input { width: 25%; }
+.products-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+.products-table th { background: black; color: white; padding: 12px; text-align: left; font-size: 13px; }
+.products-table td { border: 1px solid #ddd; padding: 8px; }
+.input-cell { width: 100%; border: none; padding: 5px; background: transparent; font-size: 13px; box-sizing: border-box; }
+.totals-wrapper { display: flex; justify-content: flex-end; margin-top: 15px; }
+.total-box { width: 320px; border: 2px solid black; padding: 15px; }
+.total-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.total-final { font-size: 1.2rem; font-weight: bold; border-top: 2px solid black; padding-top: 8px; }
+.input-total { border: 1px solid #ccc; width: 100px; text-align: right; font-weight: bold; padding: 4px; }
+.btn { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin: 5px; }
+.btn-add { background: #007bff; color: white; }
+.controls { text-align: center; margin-top: 30px; padding-bottom: 50px; }
+.pdf-printing .pdf-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pdf-printing .input-data { font-size: 13px; }
+.pdf-printing tr, .pdf-printing .header, .pdf-printing .totals-wrapper { break-inside: avoid; }
+@media screen and (max-width: 700px) { body { overflow-x: auto; } .container:not(.pdf-printing) { min-width: 730px; } }
+
+*{box-sizing:border-box}body{display:flex;flex-direction:column;align-items:center;color:#111}.container{width:850px;min-width:850px!important;margin:0;box-shadow:none;border:1px solid #ddd}.template-tools{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;width:100%;max-width:1000px;margin-bottom:20px}.template-tools button{margin:0!important;min-height:44px;cursor:pointer}.template-tools #pdf-status{width:100%;margin:0}.template-paper-viewport{width:100%;max-width:1000px;overflow:auto}.controls:empty{display:none}@media(max-width:760px){body{padding:12px!important;overflow-x:hidden}.template-tools{position:sticky;top:0;z-index:20;background:#222;padding:10px;border-radius:10px}.template-tools button{flex:1;min-width:120px;font-size:15px!important;padding:12px!important}.template-paper-viewport{max-width:100%}}@media print{.template-tools{display:none}.template-paper-viewport{overflow:visible;max-width:none}.template-paper-viewport>*{zoom:1!important}}
+.template-tools #download-btn,.template-tools #save-document-btn{min-width:0;min-height:54px;padding:15px 30px!important;font-size:18px!important;line-height:1.3;font-weight:700;border-radius:6px;transition:background .15s}
+.template-tools{background:#333;padding:20px}
+.template-tools #download-btn,.template-tools #save-document-btn{background:#27ae60!important;color:#fff}
+.template-tools #download-btn:hover,.template-tools #save-document-btn:hover{background:#219653!important}
+.template-tools #save-document-btn:disabled{opacity:.55;cursor:wait}
+.template-tools #download-btn:focus-visible,.template-tools #save-document-btn:focus-visible{outline:3px solid #2563eb;outline-offset:3px}
+@media(max-width:760px){.template-tools #download-btn,.template-tools #save-document-btn{flex:1 1 100%;min-width:0;min-height:48px;font-size:15px!important;padding:12px!important}}
+</style>
+<link rel="stylesheet" href="/brand-emblem.css">
+</head>
+<body>
+<div class="container" id="cotizacion-completa">
+<div class="header">
+<div class="header-left">
+<h1 class="logo-text">TOR<img class="brand-emblem" src="/brand-star.svg" alt="A"><span>KK</span>U</h1>
+<div class="company-info"><strong>Torakku Servicios Electromecanicos y venta de repuestos</strong><br>Rut: 76.835.295-K<br>Dirección: Balmaceda 4580<br>Correo: torakku.servicios@gmail.com<br>Fono: +56 9 84334431 <br></div>
+</div>
+<div class="header-right">
+<div class="cotizacion-box"><h2>COTIZACIÓN</h2><p>N° <input type="text" id="numero" value="" aria-label="Folio cotización" style="border:none; width:80px; font-weight:bold; text-align:center; outline:none;"></p></div>
+<div class="fecha-debajo"><label for="fecha">FECHA:</label> <input type="date" id="fecha"></div>
+</div>
+</div>
+<table class="client-table">
+<tr><td class="label-cell">Razón social</td><td colspan="3"><input class="input-data" id="empresa" aria-label="Razón social"></td></tr>
+<tr><td class="label-cell">RUT</td><td class="col-rut-contacto"><input class="input-data" id="rut_cliente" aria-label="RUT"></td><td class="label-fono">Fono</td><td class="col-fono-input"><input class="input-data" id="fono_cliente" type="tel" aria-label="Fono cliente"></td></tr>
+<tr><td class="label-cell">Dirección</td><td colspan="3"><input class="input-data" id="direccion_cliente" aria-label="Dirección"></td></tr>
+<tr><td class="label-cell">Correo</td><td colspan="3"><input class="input-data" id="correo_cliente" type="email" aria-label="Correo"></td></tr>
+<tr><td class="label-cell">Contacto</td><td class="col-rut-contacto"><input class="input-data" id="contacto_cliente" aria-label="Contacto"></td><td class="label-fono">Fono</td><td class="col-fono-input"><input class="input-data" id="fono_contacto" type="tel" aria-label="Fono contacto"></td></tr>
+<tr><td class="label-cell">Forma Pago</td><td colspan="3"><input class="input-data" id="forma_pago" aria-label="Forma de pago"></td></tr>
+</table>
+<table class="products-table"><thead><tr><th>Descripción</th><th style="width:80px;">Cant.</th><th style="width:120px;">Unitario</th><th style="width:120px;">Subtotal</th><th style="width:40px;" class="no-pdf-action"></th></tr></thead><tbody id="items"></tbody></table>
+<button type="button" class="btn btn-add no-pdf-action" id="add-item-btn">+ Agregar Ítem</button>
+<div class="totals-wrapper"><div class="total-box">
+<div class="total-item"><span>NETO:</span><span id="neto">$0</span></div>
+<div class="total-item" style="color: var(--torakku-red);"><span>DESCUENTO (-):</span><span>$ <input type="number" id="descuento" class="input-total" value="0" min="0" step="1" aria-label="Descuento"></span></div>
+<div class="total-item"><span>IVA (19%):</span><span id="iva">$0</span></div>
+<div class="total-item total-final"><span>TOTAL:</span><span id="total">$0</span></div>
+</div></div>
+</div>
+<div class="controls"><button class="btn" id="download-btn" style="background:#28a745; color:white; font-size: 16px; padding: 15px 30px;">Descargar PDF</button></div>
+<script src="/plantillas/template-state.js?v=feca8df8d7db"></script><script src="/plantillas/template-common.js?v=31ad48286bb8"></script><script src="/plantillas/cotizacion.js?v=c646db4ca660"></script></body></html>

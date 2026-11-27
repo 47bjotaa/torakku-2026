@@ -119,3 +119,10 @@ Los originales completos se conservan en ArchivosTorakkus. El plan privado de mi
 `python scripts/migrate-legacy-gui.py` permite autenticar una cuenta autorizada sin compartir ni guardar la contraseña. Alternativamente usar `python scripts/migrate-client-documents.py` con contraseña oculta en terminal. La carga verifica hashes de los PDF remotos, es reintentable y no cambia los originales. Conserva los datos de contacto existentes y solo completa campos vacíos con datos inequívocos del archivo. Los nombres parecidos y RUT distintos no se fusionan. Los contactos ambiguos y asociaciones existentes que requieren revisión se consignan en el reporte privado; el estado no se marca completo si faltan asociaciones.
 
 Los documentos sin fecha legible se incorporan en noviembre de 2026 con la referencia `sin-fecha/` y se muestran como Fecha por confirmar. Los PDF históricos permanecen de consulta, sin campos editables. Clientes separa Documentos (año/mes) y Contactos (fichas guardadas). No se publica la carpeta privada de PDF como archivos estáticos.
+# Fichas compartidas de clientes
+
+Produccion guarda clientes, vehiculos, asignaciones y documentos en Supabase. Antes de desplegar esta actualizacion, ejecutar completo `supabase/publish-shared-clients.sql` en SQL Editor. Incluye las migraciones 009 y 010 y conserva los datos existentes. Las operaciones requieren una cuenta autorizada y controlan cambios simultaneos y reintentos.
+
+Clientes muestra fichas por nombre completo, con varios RUT y vehiculos. Los documentos historicos conservan sus PDF originales y no reciben vehiculos supuestos. Las cinco plantillas permiten guardar, asignar y versionar documentos editables; los PDF historicos siguen siendo de solo lectura. El respaldo incluye las nuevas asociaciones.
+
+En desarrollo, el modo predeterminado conserva la prueba aislada en IndexedDB por usuario. No modifica Supabase ni transfiere automaticamente datos de prueba a produccion. Para probar el almacenamiento compartido, iniciar Vite con `VITE_SHARED_CLIENTS=1`. Los cambios oficiales se sincronizan al recuperar el foco y mediante consultas periodicas.

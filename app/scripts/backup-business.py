@@ -19,7 +19,7 @@ import urllib.request
 from datetime import datetime, timezone
 from zipfile import ZIP_DEFLATED, ZipFile
 
-TABLES = ("products", "catalog_products", "customers", "documents", "cash_movements", "audit_events", "document_purge_jobs", "staff_members", "product_stock_movements", "document_versions")
+TABLES = ("products", "catalog_products", "customers", "documents", "cash_movements", "audit_events", "document_purge_jobs", "staff_members", "product_stock_movements", "document_versions", "client_workspace", "client_workspace_requests")
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -42,7 +42,7 @@ def verify(path):
             if not safe_path(name) or hashlib.sha256(archive.read(name)).hexdigest() != expected:
                 raise ValueError("El respaldo está incompleto o tiene un archivo alterado.")
         data = json.loads(archive.read("data.json"))
-        if data.get("schema_version") not in (4, 5) or any(not isinstance(data.get(table), list) for table in TABLES if (table != "document_versions" or table in data) and (table != "product_stock_movements" or data.get("schema_version") == 5)):
+        if data.get("schema_version") not in (4, 5) or any(not isinstance(data.get(table), list) for table in TABLES if (table not in ("document_versions", "client_workspace", "client_workspace_requests") or table in data) and (table != "product_stock_movements" or data.get("schema_version") == 5)):
             raise ValueError("Estructura del respaldo no reconocida.")
         for doc in data["documents"] + data.get("document_versions", []):
             if "storage/client-documents/" + doc["storage_path"] not in checksums:

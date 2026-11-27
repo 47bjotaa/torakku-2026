@@ -18,4 +18,4 @@ for(const filename of (await readdir(new URL('public/plantillas/',root))).filter
  }
 }
 const report=await readFile(new URL('public/plantillas/informe-tecnico.js',root),'utf8');assert.ok(report.includes('div.textContent = t.value'));assert.ok(!report.includes('div.innerHTML = t.value'))
-console.log('Cabeceras verificadas: administración sin caché, scripts restringidos, scripts externos versionados de cuatro plantillas y texto sin interpretar HTML.')
+console.log('Cabeceras verificadas: administración sin caché, scripts restringidos, scripts externos versionados de cinco plantillas y texto sin interpretar HTML.')
