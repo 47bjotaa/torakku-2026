@@ -12,6 +12,8 @@ export function developmentPublicAssets(root:string,headers:HeaderRule[]){
   if(/\.(png|jpe?g|webp)$/i.test(name))add('/repuestos/'+name,'public/repuestos/'+name,/\.png$/i.test(name)?'image/png':/\.webp$/i.test(name)?'image/webp':'image/jpeg')
  }
  for(const name of ['favicon.svg','icons.svg'])add('/'+name,'public/'+name,'image/svg+xml')
+ add('/favicon-tk.png','public/favicon-tk.png','image/png')
+ add('/favicon.ico','public/favicon.ico','image/x-icon')
  add('/theme-init.js','public/theme-init.js','text/javascript; charset=utf-8')
  add('/vendor/html2pdf.bundle.min.js','node_modules/html2pdf.js/dist/html2pdf.bundle.min.js','text/javascript; charset=utf-8')
  return (req:IncomingMessage,res:ServerResponse,next:()=>void)=>{
