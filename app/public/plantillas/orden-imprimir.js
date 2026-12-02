@@ -7,15 +7,20 @@
 
         function calcularTotal() {
             let neto = 0;
+            let tienePrecios = false;
             const prices = document.querySelectorAll("tbody .table-price-input");
-            for (let input of prices) {
-                neto += Number(input.value.replace(/\D/g, "")) || 0;            
+            for (const input of prices) {
+                const precio = input.value.replace(/\D/g, "");
+                if (precio === "") continue;
+                tienePrecios = true;
+                neto += Number(precio);
             }
-            let iva = Math.round(neto * 0.19);
-            let total = neto + iva;
-            document.querySelector("#neto-display .total-price-display").value = "$" + neto.toLocaleString('es-CL');
-            document.querySelector("#iva-display .total-price-display").value = "$" + iva.toLocaleString('es-CL');
-            document.querySelector("#total-display .total-price-display").value = "$" + total.toLocaleString('es-CL');
+            const iva = Math.round(neto * 0.19);
+            const total = neto + iva;
+            const mostrarMonto = monto => tienePrecios ? "$" + monto.toLocaleString('es-CL') : "";
+            document.querySelector("#neto-display .total-price-display").value = mostrarMonto(neto);
+            document.querySelector("#iva-display .total-price-display").value = mostrarMonto(iva);
+            document.querySelector("#total-display .total-price-display").value = mostrarMonto(total);
         }
 
         document.getElementById('download-btn').addEventListener('click', function() {
