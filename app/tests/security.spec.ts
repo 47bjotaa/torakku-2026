@@ -256,6 +256,57 @@ for(const [index,key] of ['orden','imprimir','informe','peritaje'].entries()){
 }
 
 
+test('la orden se guarda si Gestión cambia de sección con la plantilla abierta',async({page,context})=>{
+ test.skip(Boolean(process.env.TORAKKU_TEST_DEV),'Verifica el guardado compartido de producción.')
+ test.setTimeout(45000)
+ const documents:DocumentStore={customers:[],documents:[],uploads:0,failOnce:false}
+ const {calls}=await backend(page,{documents})
+ await context.route('https://**/*',route=>route.abort())
+ await login(page)
+ const nav=page.locator('nav')
+ await nav.getByRole('button',{name:'Documentos',exact:true}).click()
+ await expect(page.getByText('Cargando clientes y documentos…')).toHaveCount(0)
+ const [template]=await Promise.all([page.waitForEvent('popup'),page.locator('.document-card').first().getByRole('link',{name:'Abrir plantilla'}).click()])
+ const save=template.getByRole('button',{name:'Guardar documento',exact:true})
+ await expect(save).toBeVisible()
+ await template.locator('textarea').first().fill('OT abierta al cambiar de sección.')
+ await nav.getByRole('button',{name:'Inicio',exact:true}).click()
+ await page.getByRole('button',{name:'Buscar cliente',exact:false}).click()
+ await expect(page.getByRole('heading',{name:'Clientes',exact:true})).toBeVisible()
+ await save.click()
+ await expect(template.locator('#pdf-status')).toContainText('Documento guardado.',{timeout:15000})
+ expect(documents.uploads).toBe(1)
+ expect(calls.filter(call=>call.name==='save_workspace_document')).toHaveLength(1)
+ await nav.getByRole('button',{name:'Documentos',exact:true}).click()
+ await page.locator('.document-card').first().getByRole('button',{name:/Ver documentos generados/}).click()
+ await expect(page.locator('.cw-document')).toHaveCount(1)
+})
+
+test('la orden confirma el guardado aunque el listado de documentos siga cargando',async({page,context})=>{
+ test.skip(Boolean(process.env.TORAKKU_TEST_DEV),'Verifica el guardado compartido de producción.')
+ test.setTimeout(45000)
+ const documents:DocumentStore={customers:[],documents:[],uploads:0,failOnce:false}
+ await backend(page,{documents})
+ await context.route('https://**/*',route=>route.abort())
+ let releaseList!:()=>void
+ const listing=new Promise<void>(resolve=>{releaseList=resolve})
+ let requestStarted=false
+ await page.route('**/rest/v1/documents?*',async route=>{
+  if(documents.documents.length){requestStarted=true;await listing}
+  await route.fallback()
+ })
+ try{
+  await login(page)
+  await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click()
+  await expect(page.getByText('Cargando clientes y documentos…')).toHaveCount(0)
+  const [template]=await Promise.all([page.waitForEvent('popup'),page.locator('.document-card').first().getByRole('link',{name:'Abrir plantilla'}).click()])
+  await template.getByRole('button',{name:'Guardar documento',exact:true}).click()
+  await expect.poll(()=>requestStarted,{timeout:15000}).toBe(true)
+  await expect(template.locator('#pdf-status')).toContainText('Documento guardado.')
+  expect(documents.documents).toHaveLength(1)
+ }finally{releaseList()}
+})
+
 for(const width of [320,390,768]){
  test('gestión móvil sin desbordes y con controles accesibles: '+width,async({page},testInfo)=>{
   await page.setViewportSize({width,height:844});await backend(page,{parts:true,initialStock:5});await login(page)

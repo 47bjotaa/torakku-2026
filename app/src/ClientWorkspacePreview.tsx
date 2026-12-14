@@ -15,7 +15,7 @@ import './ClientWorkspacePreview.css'
 type Modal={kind:'delete';groupKey:string}|{kind:'client'}|{kind:'vehicle';vehicle?:Vehicle}|{kind:'rut'}|{kind:'upload';vehicleId?:string}|{kind:'assign';file:ArchiveFile}|null
 const models=['Actros','Axor','Atego','Sprinter 313','Sprinter 315','Sprinter 415','Sprinter 515','Sprinter 516','Vito','Viano','Otro']
 const dateLabel=(date:string)=>/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):'Fecha por confirmar'
-export default function ClientWorkspacePreview({embedded=false,documentsOnly=false}:{embedded?:boolean;documentsOnly?:boolean}){
+export default function ClientWorkspacePreview({embedded=false,documentsOnly=false,visible=true}:{embedded?:boolean;documentsOnly?:boolean;visible?:boolean}){
  const Main=embedded?'div':'main'
  const [baseCustomers,,customerError,customersReady,,refreshCustomers]=useCloudCustomers(),cloud=useClientArchive()
  const [state,setState]=useState<Workspace>(emptyWorkspace),stateRef=useRef(state),account=useRef(''),saving=useRef(false)
@@ -26,6 +26,20 @@ export default function ClientWorkspacePreview({embedded=false,documentsOnly=fal
  const [assignmentGroup,setAssignmentGroup]=useState(''),[assignmentVehicle,setAssignmentVehicle]=useState(''),[assignmentBilling,setAssignmentBilling]=useState('')
  const [history,setHistory]=useState<{file:ArchiveFile;rows:{revision:number;url:string}[]}|null>(null)
  const [newVehicles,setNewVehicles]=useState<{model:string;plate:string}[]>([])
+ useEffect(()=>{
+  setTemplateView(null)
+  setShowTrash(false)
+  setSelected('')
+  setVehicleFilter('all')
+  setBillingFilter('all')
+  setQuery('')
+  setModal(null)
+  setDirty(false)
+  setDiscard(false)
+  setTemplate('orden')
+  setHistory(null)
+  setMessage('')
+ },[visible,documentsOnly])
  useEffect(()=>{
   const root=document.querySelector<HTMLElement>('.cw-confirm .modal')??document.querySelector<HTMLElement>('.cw-modal')??document.querySelector<HTMLElement>('.cw-history')
   if(!root)return
@@ -60,7 +74,32 @@ export default function ClientWorkspacePreview({embedded=false,documentsOnly=fal
  async function loadForm(id:string,revision:number){const local=[...stateRef.current.documents,...stateRef.current.versions].find(doc=>doc.file.id===id&&doc.file.revision===revision);if(local?.form)return local.form;return cloud.loadEditable(id,revision)}
  async function saveForm(blob:File,key:TemplateKey,form:TemplateFormData,editing?:EditableDocument,context?:DocumentLink){
   validateTemplateDraft(form,key);if(blob.size>25*1024*1024||await blob.slice(0,5).text()!=='%PDF-')throw new Error('El PDF no es válido o supera 25 MB.')
-  if(!localWorkspaceMode){if(!initialized||saving.current)throw new Error('Espera a que termine el guardado.');saving.current=true;setBusy(true);try{const original=editing?files.find(f=>f.id===editing.id):undefined;const result=await saveSharedDocument(blob,stateRef.current.revision,key,form,editing,original?linkFor(original):context);try{const saved=await readSharedWorkspace();stateRef.current=saved;setState(saved);await cloud.refresh()}catch{setError('Documento guardado. Actualiza para verlo.')}setMessage('Documento guardado.');return result}finally{saving.current=false;setBusy(false)}}
+  if(!localWorkspaceMode){
+   if(!initialized||saving.current)throw new Error('Espera a que termine el guardado.')
+   saving.current=true
+   setBusy(true)
+   try{
+    const original=editing?files.find(file=>file.id===editing.id):undefined
+    const result=await saveSharedDocument(blob,stateRef.current.revision,key,form,editing,original?linkFor(original):context)
+    setMessage('Documento guardado.')
+    // Confirm the commit while the list refreshes. Keep writes locked until the workspace revision is read.
+    const refreshWorkspace=readSharedWorkspace().then(saved=>{
+     if(saved.revision>=stateRef.current.revision){
+      stateRef.current=saved
+      setState(saved)
+     }
+    }).finally(()=>{
+     saving.current=false
+     setBusy(false)
+    })
+    void Promise.all([refreshWorkspace,cloud.refresh()]).catch(()=>setError('Documento guardado. Actualiza para verlo.'))
+    return result
+   }catch(error){
+    saving.current=false
+    setBusy(false)
+    throw error
+   }
+  }
   const id=editing?.id??crypto.randomUUID(),date=chileDate(),revision=(editing?.revision??0)+1
   await commit(previous=>{const local=previous.documents.find(doc=>doc.file.id===id),remote=files.find(file=>file.id===id),original=local?.file??remote;if(editing&&(!original||original.revision!==editing.revision))throw new Error('El documento cambió. Abre su versión más reciente.');const link=previous.links[id]??(original?documentLink(original,customers,previous):context);const file:ArchiveFile={...(original??{}),id,date:original?.date??date,...archivePeriod(original?.date??date),createdAt:new Date().toISOString(),client:groups.find(g=>g.key===link?.groupKey)?.name??'Documento sin asignar',filename:blob.name,path:'local/'+id,url:'',historical:false,dateUncertain:false,editable:true,revision,templateKey:key,deleted:false};return {...previous,links:link?{...previous.links,[id]:link}:previous.links,documents:[...previous.documents.filter(doc=>doc.file.id!==id),{file,blob,form}],versions:local?[...previous.versions,local]:previous.versions}})
   setMessage('Documento guardado en esta prueba local.');return {id,revision}
@@ -70,7 +109,7 @@ export default function ClientWorkspacePreview({embedded=false,documentsOnly=fal
  useEffect(()=>{if(!history)return;return()=>history.rows.filter(row=>row.url.startsWith('blob:')).forEach(row=>URL.revokeObjectURL(row.url))},[history])
  const rutOptions=(key:string)=>groups.find(g=>g.key===key)?.members.filter(c=>c.rut)??[]
  const renderDocuments=()=> <div className="cw-documents">{displayedFiles.map(file=>{const link=linkFor(file);return <article className="cw-document" key={file.id}><span className="archive-folder"><FileText size={22}/></span><div className="cw-document-info"><strong>{file.filename}</strong><small>{file.dateUncertain?'Fecha por confirmar':dateLabel(file.date)} · {file.historical?'Histórico · Solo PDF':file.editable?`Versión ${file.revision}`:'Solo PDF'}</small><small>{vehicleName(link.vehicleId)} · {billingName(link.billingId)}</small>{documentsOnly&&<small>{groups.find(g=>g.key===link.groupKey)?.name??'Sin asignar a cliente'}</small>}</div><div className="cw-document-actions"><a className="button secondary document-action-open" href={file.url} target="_blank" rel="noreferrer">Abrir PDF</a>{file.editable&&<button className="button secondary document-action-edit" onClick={()=>openTemplate(file.templateKey!,{id:file.id,revision:file.revision},link)}><Pencil size={15}/>Editar</button>}{file.revision>1&&<button className="button secondary" onClick={async()=>{try{const local=[...state.documents,...state.versions].filter(doc=>doc.file.id===file.id);const rows=local.map(doc=>({revision:doc.file.revision,url:URL.createObjectURL(doc.blob)}));if(cloud.generated.some(original=>original.id===file.id))rows.push(...await cloud.versionHistory(file.id));setHistory({file,rows:rows.sort((a,b)=>b.revision-a.revision)})}catch(e){setError(e instanceof Error?e.message:'No se pudo abrir el historial.')}}}><History size={15}/>Versiones</button>}<button className="button secondary document-action-assign" onClick={()=>openAssign(file)}>{documentsOnly?(link.groupKey?'Cambiar asignación':'Asignar a cliente'):'Asignar'}</button></div></article>})}{!displayedFiles.length&&<div className="panel empty"><FileText size={32}/><h3>{query?'No encontramos documentos':'Todavía no hay documentos aquí'}</h3><p>{query?'Prueba otra búsqueda.':'Puedes subir un PDF o abrir una plantilla.'}</p></div>}</div>
- return <div className={`cw-page ${embedded?'cw-embedded':''}`}>{!embedded&&<header className="cw-header"><a className="brand" href="/">TOR<BrandEmblem/><span>KK</span>U<small>GESTIÓN DE NEGOCIO</small></a><a className="button secondary" href="/gestion">Volver al sistema actual</a></header>}<Main className="cw-main"><div className="cw-heading"><div><div className="eyebrow">TORAKKU · ADMINISTRACIÓN</div><h1>{documentsOnly?'Documentos':group?group.name:'Clientes'}</h1>{!group&&<p>{documentsOnly?'Tus formatos de siempre, disponibles cuando los necesitas.':'Clientes, vehículos y documentos en una misma ficha.'}</p>}</div>{!documentsOnly&&group&&!showTrash&&<button className="button secondary cw-back" onClick={()=>{setSelected('');setQuery('')}}><ArrowLeft size={16}/>Volver a clientes</button>}{!documentsOnly&&!group&&!showTrash&&<button className="button primary" disabled={!ready} onClick={()=>open({kind:'client'})}><Plus size={17}/>Nuevo cliente</button>}</div>
+ return <div className={`cw-page ${embedded?'cw-embedded':''}`} hidden={!visible}>{!embedded&&<header className="cw-header"><a className="brand" href="/">TOR<BrandEmblem/><span>KK</span>U<small>GESTIÓN DE NEGOCIO</small></a><a className="button secondary" href="/gestion">Volver al sistema actual</a></header>}<Main className="cw-main"><div className="cw-heading"><div><div className="eyebrow">TORAKKU · ADMINISTRACIÓN</div><h1>{documentsOnly?'Documentos':group?group.name:'Clientes'}</h1>{!group&&<p>{documentsOnly?'Tus formatos de siempre, disponibles cuando los necesitas.':'Clientes, vehículos y documentos en una misma ficha.'}</p>}</div>{!documentsOnly&&group&&!showTrash&&<button className="button secondary cw-back" onClick={()=>{setSelected('');setQuery('')}}><ArrowLeft size={16}/>Volver a clientes</button>}{!documentsOnly&&!group&&!showTrash&&<button className="button primary" disabled={!ready} onClick={()=>open({kind:'client'})}><Plus size={17}/>Nuevo cliente</button>}</div>
 
  {(error||cloud.error||customerError)&&<p className="parts-error" role="alert">{error||cloud.error||customerError}</p>}{message&&!group&&<p className="parts-message" role="status">{message}</p>}{!ready&&<p role="status">Cargando clientes y documentos…</p>}
  {!documentsOnly&&!group&&<div className="cw-list-tools"><span>{groups.length} clientes</span><button className="button secondary" onClick={()=>{setShowTrash(!showTrash);setQuery('')}}><Trash2 size={16}/>{showTrash?'Volver a clientes':`Papelera (${state.deletedGroups?.length??0})`}</button></div>}
