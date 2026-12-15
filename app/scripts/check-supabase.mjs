@@ -223,5 +223,25 @@ await assert.rejects(()=>db.query('select public.get_client_workspace()'),/no au
 assert.equal((await db.query('select * from public.client_workspace')).rows.length,0);
 await assert.rejects(()=>db.exec('update public.client_workspace set revision=0'),/permission denied/);
 await db.exec('reset role;set role anon;');await assert.rejects(()=>db.query('select public.get_client_workspace()'),/permission denied/);await db.exec('reset role;');
+// Trash preserves links and versions; final purge cleans links without breaking other clients.
+await db.exec(await readFile(new URL('202612150011_document_trash.sql',migrationRoot),'utf8'));
+await db.exec(await readFile(new URL('202612150011_document_trash.sql',migrationRoot),'utf8'));
+await db.exec(`set role authenticated;set request.jwt.claim.sub='${staff}';`);
+await assert.rejects(()=>db.query('select * from public.queue_document_purge($1)',[[sharedId]]),/restaurado/);
+await db.query('select public.set_workspace_document_deleted($1,true)',[sharedId]);
+assert.ok((await db.query('select deleted_at from public.documents where id=$1',[sharedId])).rows[0].deleted_at);
+assert.equal((await db.query('select count(*)::integer n from public.document_versions where document_id=$1',[sharedId])).rows[0].n,2);
+let trashSnapshot=(await db.query('select public.get_client_workspace() data')).rows[0].data;
+await db.query('select public.save_client_workspace($1,$2,$3,$4,$5)',[trashSnapshot.revision,JSON.stringify(trashSnapshot.payload),'[]','{}','00000000-0000-0000-0000-000000000081']);
+await db.query('select public.set_workspace_document_deleted($1,false)',[sharedId]);
+const restored=(await db.query('select deleted_at,customer_id,revision from public.documents where id=$1',[sharedId])).rows[0];assert.equal(restored.deleted_at,null);assert.equal(restored.revision,2);assert.equal(Number(restored.customer_id),sharedLink.billingId);
+trashSnapshot=(await db.query('select public.get_client_workspace() data')).rows[0].data;assert.equal(trashSnapshot.payload.links[sharedId].vehicleId,sharedLink.vehicleId);
+await db.query('select public.set_workspace_document_deleted($1,true)',[sharedId]);
+await db.query('select * from public.queue_document_purge($1)',[[sharedId]]);
+assert.equal((await db.query('select count(*)::integer n from public.documents where id=$1',[sharedId])).rows[0].n,0);
+assert.equal((await db.query('select count(*)::integer n from public.document_versions where document_id=$1',[sharedId])).rows[0].n,0);
+trashSnapshot=(await db.query('select public.get_client_workspace() data')).rows[0].data;assert.equal(trashSnapshot.payload.links[sharedId],undefined);
+await db.query('select public.save_client_workspace($1,$2,$3,$4,$5)',[trashSnapshot.revision,JSON.stringify(trashSnapshot.payload),'[]','{}','00000000-0000-0000-0000-000000000082']);
+await db.exec(`set request.jwt.claim.sub='${other}';`);await assert.rejects(()=>db.query('select public.set_workspace_document_deleted($1,true)',[sharedId]),/no autorizado/);await assert.rejects(()=>db.query('select * from public.queue_document_purge($1)',[[sharedId]]),/no autorizado/);await db.exec('reset role;');
 await db.close()
 console.log('Supabase: migraciones repetibles, acceso privado, usuario autorizado, guardado transaccional, conflictos, sincronización pública, precios y fecha verificados en PostgreSQL aislado.')

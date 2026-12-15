@@ -1,16 +1,56 @@
 import {test,expect,type Page} from '@playwright/test'
 import {readFile} from 'node:fs/promises'
 import {unzipSync,strFromU8} from 'fflate'
+
+test('orden muestra subtotal, descuento, neto e IVA y descarga el resultado',async({page},testInfo)=>{
+ await page.goto('/plantillas/Ot.html')
+ const price=page.locator('#tabla-trabajos tbody .table-price-input').first()
+ await price.fill('100000');await page.locator('#descuento-input').fill('10000')
+ await expect(page.locator('#neto-display')).toHaveText('$100.000')
+ await expect(page.locator('#neto-descuento-display')).toHaveText('$90.000')
+ await expect(page.locator('#iva-display')).toHaveText('$17.100')
+ await expect(page.locator('#total-display')).toHaveText('$107.100')
+ await expect(page.locator('tfoot tr')).toHaveCount(5)
+ const download=page.waitForEvent('download');await page.locator('#download-btn').click();await (await download).saveAs(testInfo.outputPath('neto-con-descuento.pdf'))
+ await page.locator('#descuento-input').fill('200000');await expect(page.locator('#neto-descuento-display')).toHaveText('$0');await expect(page.locator('#total-display')).toHaveText('$0')
+})
+
+for(const width of [390,1440])test('papelera restaura versiones y asignaciones, confirma borrado y reintenta Storage: '+width,async({page},testInfo)=>{
+ test.skip(Boolean(process.env.TORAKKU_TEST_DEV),'Verifica el flujo compartido de producción.')
+ test.setTimeout(45000)
+ await page.setViewportSize({width,height:900})
+ const id='00000000-0000-0000-0000-000000000091'
+ const documents:DocumentStore={customers:[{id:101,name:'Transportes Papelera',rut:'12.345.678-5',phone:'',plate:'TB56JJ'}],documents:[{id,customer_id:101,customer_name:'Transportes Papelera',filename:'OT con versiones.pdf',storage_path:'2026/12/version-2.pdf',document_date:'2026-12-15',template_key:'orden',editable:true,revision:2},{id:'00000000-0000-0000-0000-000000000092',customer_name:'Documento sin asignar',filename:'OT conservar.pdf',storage_path:'2026/12/conservar.pdf',document_date:'2026-12-15',template_key:'orden',editable:true,revision:1}],versions:[{id,document_id:id,revision:1,storage_path:'2026/12/version-1.pdf'},{id:'00000000-0000-0000-0000-000000000093',document_id:id,revision:2,storage_path:'2026/12/version-2.pdf'}],uploads:0,failOnce:false}
+ const {calls}=await backend(page,{documents});await login(page)
+ if(width<900)await page.getByRole('button',{name:'Abrir menú',exact:true}).click()
+ await page.locator('nav').getByRole('button',{name:'Documentos',exact:true}).click()
+ await page.locator('.document-card').first().getByRole('button',{name:/Ver documentos generados/}).click()
+ const active=()=>page.locator('.cw-documents .cw-document').filter({hasText:'OT con versiones.pdf'})
+ const trash=page.getByRole('region',{name:'Papelera de documentos'})
+ await active().getByRole('button',{name:'Cambiar asignación',exact:true}).click();await page.getByRole('dialog').getByLabel('Vehículo',{exact:true}).selectOption({label:'Modelo por confirmar · TB56JJ'});await page.getByRole('dialog').getByLabel('RUT del documento',{exact:true}).selectOption('101');await page.getByRole('button',{name:'Guardar asignación',exact:true}).click();await expect(active()).toContainText('TB56JJ')
+ await active().getByRole('button',{name:'Eliminar',exact:true}).click();await page.getByRole('alertdialog').getByRole('button',{name:'Cancelar',exact:true}).click();await expect(active()).toHaveCount(1)
+ await active().getByRole('button',{name:'Eliminar',exact:true}).click();await page.getByRole('alertdialog').getByRole('button',{name:'Mover a la papelera',exact:true}).click();await expect(active()).toHaveCount(0);await expect(trash).toContainText('OT con versiones.pdf')
+ await trash.getByRole('button',{name:'Restaurar',exact:true}).click();await expect(active()).toContainText('Versión 2');await expect(active()).toContainText('TB56JJ');await expect(active()).toContainText('12.345.678-5');await expect(active()).toContainText('Transportes Papelera')
+ await active().getByRole('button',{name:'Versiones',exact:true}).click();await expect(page.getByRole('dialog').getByRole('link')).toHaveCount(2);await page.getByRole('button',{name:'Cerrar historial'}).click()
+ await active().getByRole('button',{name:'Eliminar',exact:true}).click();await page.getByRole('alertdialog').getByRole('button',{name:'Mover a la papelera',exact:true}).click();await expect(active()).toHaveCount(0)
+ await trash.getByRole('button',{name:'Eliminar definitivamente',exact:true}).click();await page.getByRole('alertdialog').getByRole('button',{name:'Cancelar',exact:true}).click();await expect(trash).toContainText('OT con versiones.pdf')
+ documents.purgeFailOnce=true
+ await trash.getByRole('button',{name:'Eliminar definitivamente',exact:true}).click();await page.getByRole('alertdialog').getByRole('button',{name:'Eliminar definitivamente',exact:true}).click();await expect(trash.getByRole('button',{name:'Reintentar eliminación pendiente'})).toBeVisible()
+ await trash.getByRole('button',{name:'Reintentar eliminación pendiente'}).click();await expect(trash).toContainText('La papelera está vacía.');await expect(trash.getByRole('button',{name:'Reintentar eliminación pendiente'})).toHaveCount(0)
+ expect(documents.documents.map(d=>d.filename)).toEqual(['OT conservar.pdf']);expect(documents.versions).toHaveLength(0);expect(calls.filter(c=>c.name==='queue_document_purge').map(c=>c.body.p_ids)).toEqual([[id],[]])
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false)
+ await page.screenshot({path:testInfo.outputPath('papelera-'+width+'.png'),fullPage:true})
+})
 const uid='00000000-0000-0000-0000-000000000001'
 const user={id:uid,aud:'authenticated',role:'authenticated',email:'prueba@example.com',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{},factors:[]}
 const token=(aal='aal1')=>['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:uid,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000),aal,amr:[{method:'password',timestamp:Math.floor(Date.now()/1000)}]})).toString('base64url'),'test-signature'].join('.')
-type DocumentStore={versions?:Record<string,unknown>[];customers:Record<string,unknown>[];documents:Record<string,unknown>[];uploads:number;failOnce:boolean}
+type DocumentStore={purgeFailOnce?:boolean;versions?:Record<string,unknown>[];customers:Record<string,unknown>[];documents:Record<string,unknown>[];uploads:number;failOnce:boolean}
 async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialStock=null as number|null,documents=undefined as DocumentStore|undefined}={}){
  let assurance='aal1'
  const activeUser={...user,factors:mfa?[{id:'10000000-0000-0000-0000-000000000001',factor_type:'totp',status:'verified',friendly_name:'Prueba MFA',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z'}]:[]}
  const calls:{name:string;body:Record<string,unknown>}[]=[],movements:Record<string,unknown>[]=[]
  let shared={revision:0,payload:{vehicles:[] as Record<string,unknown>[],links:{} as Record<string,Record<string,unknown>>,deletedGroups:[] as string[]}}
- const sharedMemo=new Map<string,unknown>()
+ const sharedMemo=new Map<string,unknown>();const purgeJobs=new Map<string,{id:string;storage_path:string}>()
  const customerGroup=(name:unknown)=>String(name??'').replace(/\s*·\s*(?:[\d.]+-[\dkK]|RUT POR CONFIRMAR)\s*$/i,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase()
  const partRecord={id:'test-part',name:'Bomba de prueba',code:'TEST-1',supplier:'Prueba',models:['Actros'],image_url:'',base_cost:10000,supplier_discount:0,markup_percent:30,location:'A31.1',stock:initialStock,minimum_stock:2,source_data:{id:'test-part'},version:'00000000-0000-0000-0000-000000000007'};const stockHistory:Record<string,unknown>[]=[],stockRequests=new Map<string,unknown>();let stockSequence=8
  await page.routeWebSocket('**',socket=>socket.close())
@@ -27,7 +67,7 @@ async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialSto
   if(url.pathname==='/auth/v1/recover'){calls.push({name:'recover',body:request.postDataJSON()});return reply({})}
   if(url.pathname==='/auth/v1/logout')return reply({})
   if(url.pathname==='/rest/v1/staff_members')return reply({user_id:uid})
-  if(url.pathname==='/rest/v1/document_purge_jobs')return reply([],200,{'content-range':'*/0'})
+  if(url.pathname==='/rest/v1/document_purge_jobs')return reply([],200,{'content-range':'*/'+purgeJobs.size})
   if(url.pathname==='/rest/v1/catalog_products')return reply([{id:'public-part',name:'Bomba de agua de prueba',code:'17959',models:['Actros'],image:'',price:251924}])
   if(documents){
    if(url.pathname==='/rest/v1/customers')return reply(documents.customers)
@@ -35,6 +75,7 @@ async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialSto
    if(url.pathname==='/rest/v1/document_versions'){
     const id=url.searchParams.get('document_id')?.replace(/^eq\./,''),revision=url.searchParams.get('revision')?.replace(/^eq\./,'');const rows=(documents.versions??[]).filter(v=>(!id||v.document_id===id)&&(!revision||String(v.revision)===revision)).sort((a,b)=>Number(b.revision)-Number(a.revision));return reply(request.headers()['accept']?.includes('vnd.pgrst.object')?rows[0]:rows)
    }
+   if(url.pathname==='/storage/v1/object/client-documents'&&request.method()==='DELETE'){if(documents.purgeFailOnce){documents.purgeFailOnce=false;return reply({message:'Storage unavailable'},500)}return reply([])}
    if(url.pathname.startsWith('/storage/v1/object/sign/'))return reply(request.postDataJSON().paths.map((path:string)=>({path,signedURL:'/object/sign/client-documents/'+path+'?token=test'})))
    if(url.pathname.startsWith('/storage/v1/object/client-documents/')&&request.method()==='POST'){documents.uploads++;return reply({Key:'client-documents/test.pdf'})}
   }
@@ -70,6 +111,9 @@ async function backend(page:Page,{upgraded=true,mfa=false,parts=false,initialSto
    if(documents&&name==='save_customers'){for(const row of body.p_changes as Record<string,unknown>[])documents.customers.push({...row,version:'test-version',created_at:new Date().toISOString()});return reply({})}
    if(name==='save_products')return reply({'test-part':'00000000-0000-0000-0000-000000000008'})
    if(name==='torakku_security_version')return upgraded?reply(4):reply({message:'missing'},404)
+   if(documents&&name==='set_workspace_document_deleted'){const doc=documents.documents.find(d=>d.id===body.p_id);if(!doc)return reply({message:'Unavailable'},404);doc.deleted_at=body.p_deleted?new Date().toISOString():null;shared.revision++;return reply(null)}
+   if(documents&&name==='queue_document_purge'){const ids=body.p_ids as string[];for(const id of ids){const doc=documents.documents.find(d=>d.id===id);if(doc&&!doc.deleted_at)return reply({message:'Restored'},409);if(doc){purgeJobs.set(id,{id,storage_path:String(doc.storage_path)});for(const v of documents.versions??[])if(v.document_id===id)purgeJobs.set(String(v.id),{id:String(v.id),storage_path:String(v.storage_path)});delete shared.payload.links[id]}}documents.documents=documents.documents.filter(d=>!ids.includes(String(d.id)));documents.versions=documents.versions?.filter(v=>!ids.includes(String(v.document_id)));shared.revision++;return reply([...purgeJobs.values()])}
+   if(name==='complete_document_purge'){for(const id of body.p_ids as string[])purgeJobs.delete(id);return reply(null)}
    if(name==='get_client_workspace')return reply(shared)
    if(name==='save_client_workspace'){
     const id=String(body.p_request_id);if(sharedMemo.has(id))return reply(sharedMemo.get(id))

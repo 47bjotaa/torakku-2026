@@ -85,13 +85,13 @@ export function useClientArchive(){
  async function setDeleted(id:string,deleted:boolean){
   if(!supabase||writing.current)throw new Error('Espera a que termine la operación anterior.')
   writing.current=true;generation.current++
-  try{const result=await supabase.from('documents').update({deleted_at:deleted?new Date().toISOString():null}).eq('id',id).select('id').single();if(result.error)throw new Error('El documento cambió o no se pudo actualizar. Actualiza el archivo.');setFiles(previous=>previous.map(file=>file.id===id?{...file,deleted}:file))}finally{writing.current=false}
+  try{const result=await supabase.rpc('set_workspace_document_deleted',{p_id:id,p_deleted:deleted});if(result.error)throw new Error('No se pudo actualizar el documento. Actualiza e intenta nuevamente.');setFiles(previous=>previous.map(file=>file.id===id?{...file,deleted}:file))}finally{writing.current=false}
  }
- async function emptyTrash(){
+ async function emptyTrash(ids?:string[]){
   if(!supabase||!ready||writing.current)throw new Error('El archivo no está disponible.')
   writing.current=true;generation.current++
   try{
-   const queued=await supabase.rpc('queue_document_purge',{p_ids:files.filter(f=>f.deleted).map(f=>f.id)})
+   const queued=await supabase.rpc('queue_document_purge',{p_ids:files.filter(f=>f.deleted&&(!ids||ids.includes(f.id))).map(f=>f.id)})
    if(queued.error)throw new Error('La papelera cambió o no se pudo preparar el vaciado. Actualiza antes de reintentar.')
    const jobs=(queued.data??[]) as {id:string;storage_path:string}[]
    setFiles(previous=>previous.filter(file=>!jobs.some(job=>job.id===file.id)));setPendingPurges(jobs.length)
@@ -99,5 +99,5 @@ export function useClientArchive(){
    try{await refresh()}catch{setError('Papelera vaciada. Actualiza el archivo.')}
   }finally{writing.current=false}
  }
- return {refresh,saveEditable,loadEditable,versionHistory,assignGenerated,generated:files.filter(file=>!file.deleted&&file.templateKey),emptyTrash,pendingPurges,archive:files.filter(file=>!file.deleted&&(!file.templateKey||file.customerId)),trash:files.filter(file=>file.deleted),moveToTrash:(id:string)=>setDeleted(id,true),restoreFile:(id:string)=>setDeleted(id,false),currentDate,ready,error,addFiles}
+ return {refresh,saveEditable,loadEditable,versionHistory,assignGenerated,generated:files.filter(file=>!file.deleted&&file.templateKey),emptyTrash:()=>emptyTrash(),purgeFile:(id:string)=>emptyTrash([id]),retryPurges:()=>emptyTrash([]),pendingPurges,archive:files.filter(file=>!file.deleted&&(!file.templateKey||file.customerId)),trash:files.filter(file=>file.deleted),moveToTrash:(id:string)=>setDeleted(id,true),restoreFile:(id:string)=>setDeleted(id,false),currentDate,ready,error,addFiles}
 }

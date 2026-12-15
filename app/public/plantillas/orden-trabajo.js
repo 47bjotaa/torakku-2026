@@ -33,6 +33,8 @@
             let iva = Math.round(subtotal * 0.19);
             
             document.getElementById("neto-display").innerText = "$" + neto.toLocaleString('es-CL');
+            const netoDescuento = document.getElementById("neto-descuento-display");
+            if (netoDescuento) netoDescuento.innerText = "$" + subtotal.toLocaleString('es-CL');
             document.getElementById("iva-display").innerText = "$" + iva.toLocaleString('es-CL');
             document.getElementById("total-display").innerText = "$" + (subtotal + iva).toLocaleString('es-CL');
         }
@@ -152,6 +154,11 @@
 
                     // Si esta fila (y sus totales) sobrepasan la hoja, forzamos un corte
                     if (currentHeight + trHeight + tfootHeight > PAGE_HEIGHT_LIMIT) {
+                        // No dejar un encabezado vacío si la primera fila pasa a otra hoja.
+                        if (currentTbody.children.length === 0) {
+                            currentTable.previousElementSibling.remove();
+                            currentTable.remove();
+                        }
                         let pb = document.createElement('div');
                         pb.className = 'html2pdf__page-break';
                         agregarAlDOM(pb);

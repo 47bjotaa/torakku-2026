@@ -126,3 +126,7 @@ Produccion guarda clientes, vehiculos, asignaciones y documentos en Supabase. An
 Clientes muestra fichas por nombre completo, con varios RUT y vehiculos. Los documentos historicos conservan sus PDF originales y no reciben vehiculos supuestos. Las cinco plantillas permiten guardar, asignar y versionar documentos editables; los PDF historicos siguen siendo de solo lectura. El respaldo incluye las nuevas asociaciones.
 
 En desarrollo, el modo predeterminado conserva la prueba aislada en IndexedDB por usuario. No modifica Supabase ni transfiere automaticamente datos de prueba a produccion. Para probar el almacenamiento compartido, iniciar Vite con `VITE_SHARED_CLIENTS=1`. Los cambios oficiales se sincronizan al recuperar el foco y mediante consultas periodicas.
+
+## Papelera de documentos y neto con descuento
+
+Aplicar `supabase/migrations/202612150011_document_trash.sql` antes de desplegar esta version. Documentos generados permite mover PDF a la papelera, restaurarlos conservando versiones y asignaciones, y eliminarlos definitivamente con confirmacion. El borrado de archivos usa una cola durable con reintentos y limpia las asociaciones de documentos purgados. La orden de trabajo muestra subtotal, descuento, neto posterior al descuento, IVA y total.
