@@ -181,10 +181,25 @@
 
         .editable-area img {
             max-width: 100%;
+            max-height: 48mm;
+            object-fit: contain;
             height: auto;
+            width: auto;
             display: block;
-            margin: 5px auto;
+            margin: 0 auto;
+            break-inside: avoid;
+            page-break-inside: avoid;
         }
+
+        .photo-section { break-before: page; page-break-before: always; break-inside: auto; page-break-inside: auto; padding-top:8mm; margin-bottom:3mm; }
+        .photo-section .section-title { break-after:avoid; page-break-after:avoid; }
+        .photo-section .area-box { display: block; min-height:0; padding:0; border:0; }
+        .photo-section .editable-area { min-height:0; }
+        .photo-section .photo-card { display:flex; align-items:center; justify-content:center; height:58mm; min-height:58mm; margin:0 0 3mm; padding:3mm; border:1px solid #999; box-sizing:border-box; break-inside:avoid !important; page-break-inside:avoid !important; }
+        .html2pdf__page-break { display:block; break-before:page; page-break-before:always; }
+        .photo-tools { display:flex; align-items:center; gap:10px; margin:0 0 8px; font:10pt Arial,sans-serif; }
+        .photo-tools button { padding:8px 12px; border:1px solid #999; border-radius:5px; background:#f4f4f4; color:#222; cursor:pointer; }
+        .photo-tools small { color:#666; }
 
         .editable-area:empty:before {
             content: attr(placeholder);
@@ -281,10 +296,15 @@
             <div class="area-box"><textarea rows="1"></textarea></div>
         </div>
         
-        <div class="section-container">
+        <div class="photo-section">
             <div class="section-title">Respaldo fotográfico:</div>
             <div class="area-box">
-                <div class="editable-area" contenteditable="true" placeholder="Escriba o pegue sus fotografías aquí (Ctrl+V)..."></div>
+                <div class="photo-tools no-print">
+                    <button id="add-photos" type="button">Agregar fotos</button>
+                    <input id="photo-files" type="file" accept="image/*" multiple hidden>
+                    <small id="photo-status" role="status">También puedes pegar una imagen aquí con Ctrl+V.</small>
+                </div>
+                <div class="editable-area" contenteditable="true" aria-label="Respaldo fotográfico" placeholder="Pega fotografías aquí o pulsa Agregar fotos..."></div>
             </div>
         </div>
         
@@ -293,6 +313,6 @@
 
     <script src="/plantillas/template-state.js?v=feca8df8d7db"></script>
     <script src="/plantillas/template-common.js?v=31ad48286bb8"></script>
-    <script src="/plantillas/informe-tecnico.js?v=d8f7ab5c96bc"></script>
+<script src="/plantillas/informe-tecnico.js?v=20261230-photo-layout17"></script>
 </body>
 </html>

@@ -1,16 +1,19 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
-    <link rel="icon" type="image/png" sizes="256x256" href="/favicon-tk.png"/><link rel="alternate icon" href="/favicon.ico"/>
+    <link rel="icon" type="image/png" sizes="256x256" href="/favicon-tk.png" />
+    <link rel="alternate icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Orden de Trabajo - TORAKKU</title>
     <script src="/vendor/html2pdf.bundle.min.js"></script>
-    
+
     <!-- Premium Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
 
     <style>
         /* CONFIGURACIÓN GENERAL */
@@ -32,7 +35,7 @@
             background-color: #ffffff;
             color: #1d1d1f;
             padding: 20mm;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
             border-radius: 8px;
             box-sizing: border-box;
             position: relative;
@@ -66,37 +69,41 @@
         .ot-box span {
             font-weight: 700;
             font-size: 10pt;
-            white-space: nowrap; 
+            white-space: nowrap;
             color: #111111;
         }
 
-        .ot-box input { 
-            border: none; 
+        .ot-box input {
+            border: none;
             width: 50px;
-            text-align: center; 
-            font-weight: 700; 
-            outline: none; 
-            font-size: 10pt; 
+            text-align: center;
+            font-weight: 700;
+            outline: none;
+            font-size: 10pt;
             background: transparent;
             padding: 2px 0;
             margin-left: 4px;
             color: #111111;
         }
-        
-        .document-title { 
-            font-size: 38pt; 
-            font-weight: 800; 
-            margin: 0; 
-            letter-spacing: 6px; 
+
+        .document-title {
+            font-size: 38pt;
+            font-weight: 800;
+            margin: 0;
+            letter-spacing: 6px;
             text-transform: uppercase;
             color: #111111;
         }
-        .red-k { color: #e74c3c; }
-        .document-subtitle { 
-            font-size: 10.5pt; 
-            font-weight: 600; 
-            text-transform: uppercase; 
-            color: #555555; 
+
+        .red-k {
+            color: #e74c3c;
+        }
+
+        .document-subtitle {
+            font-size: 10.5pt;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #555555;
             letter-spacing: 2px;
             margin-top: 5px;
         }
@@ -109,30 +116,32 @@
             table-layout: fixed;
         }
 
-        td, th {
+        td,
+        th {
             border: 1px solid #111111;
-            padding: 10px 12px; 
+            padding: 10px 12px;
             font-size: 10pt;
             word-wrap: break-word;
             vertical-align: middle;
         }
 
-        .label { 
-            background-color: #f7f7f9; 
-            font-weight: 600; 
+        .label {
+            background-color: #f7f7f9;
+            font-weight: 600;
             color: #333333;
         }
 
         /* ALINEACIÓN A LA IZQUIERDA Y ESTILOS DE INPUTS */
-        input[type="text"], textarea {
+        input[type="text"],
+        textarea {
             width: 100%;
             border: none;
             border-bottom: 1px solid transparent;
             outline: none;
             background: transparent;
             font-family: inherit;
-            font-size: 10.5pt; 
-            text-align: left; 
+            font-size: 10.5pt;
+            text-align: left;
             box-sizing: border-box;
             color: #1d1d1f;
             padding: 4px 6px;
@@ -140,14 +149,15 @@
             transition: all 0.2s;
         }
 
-        input[type="text"]:focus, textarea:focus {
+        input[type="text"]:focus,
+        textarea:focus {
             background-color: rgba(52, 152, 219, 0.06);
             border-bottom: 1px solid #3498db;
         }
 
         .table-price-input {
-            text-align: right !important; 
-            padding-right: 2px; 
+            text-align: right !important;
+            padding-right: 2px;
         }
 
         .trabajo-table thead th {
@@ -159,20 +169,25 @@
             border: 1px solid #111111;
         }
 
-        .total-row { background-color: #f7f7f9; font-weight: 700; }
-        .section-title { 
-            font-weight: 700; 
-            text-transform: uppercase; 
-            font-size: 10pt; 
-            margin: 20px 0 8px; 
+        .total-row {
+            background-color: #f7f7f9;
+            font-weight: 700;
+        }
+
+        .section-title {
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 10pt;
+            margin: 20px 0 8px;
             color: #111111;
             letter-spacing: 0.5px;
         }
-        .area-box { 
-            border: 1px solid #111111; 
-            min-height: 80px; 
-            padding: 6px; 
-            margin-bottom: 18px; 
+
+        .area-box {
+            border: 1px solid #111111;
+            min-height: 80px;
+            padding: 6px;
+            margin-bottom: 18px;
             border-radius: 4px;
             background: #ffffff;
         }
@@ -207,10 +222,10 @@
         }
 
         /* INTERFAZ DE CONTROL */
-        .no-print-area { 
-            margin-bottom: 30px; 
-            display: flex; 
-            gap: 15px; 
+        .no-print-area {
+            margin-bottom: 30px;
+            display: flex;
+            gap: 15px;
             background: rgba(255, 255, 255, 0.05);
             backdrop-filter: blur(10px);
             padding: 12px 24px;
@@ -218,44 +233,44 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
             box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
         }
-        
-        .btn { 
-            padding: 12px 24px; 
-            border: none; 
-            border-radius: 6px; 
-            cursor: pointer; 
-            font-weight: 600; 
-            font-size: 11pt; 
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 11pt;
             font-family: inherit;
             transition: all 0.2s;
             display: inline-flex;
             align-items: center;
             justify-content: center;
         }
-        
+
         .btn:active {
             transform: scale(0.98);
         }
-        
-        .btn-add { 
-            background-color: #3498db; 
-            color: white; 
+
+        .btn-add {
+            background-color: #3498db;
+            color: white;
             box-shadow: 0 4px 6px rgba(52, 152, 219, 0.2);
             margin-top: 5px;
             padding: 12px 20px;
         }
-        
+
         .btn-add:hover {
             background-color: #2980b9;
             box-shadow: 0 6px 12px rgba(52, 152, 219, 0.3);
         }
-        
-        .btn-download { 
-            background-color: #27ae60; 
+
+        .btn-download {
+            background-color: #27ae60;
             color: white;
             box-shadow: 0 4px 6px rgba(39, 174, 96, 0.2);
         }
-        
+
         .btn-download:hover {
             background-color: #219a52;
             box-shadow: 0 6px 12px rgba(39, 174, 96, 0.3);
@@ -264,17 +279,18 @@
         /* BOTÓN ELIMINAR FILA (TOUCH OPTIMIZED) */
         .trabajo-table tbody td:first-child {
             position: relative;
-            padding-right: 52px; /* Espacio para el botón de eliminar */
+            padding-right: 52px;
+            /* Espacio para el botón de eliminar */
         }
 
         .btn-delete {
-            position: absolute; 
-            right: 6px; 
-            top: 50%; 
+            position: absolute;
+            right: 6px;
+            top: 50%;
             transform: translateY(-50%);
-            background-color: #e74c3c; 
-            color: white; 
-            border: none; 
+            background-color: #e74c3c;
+            color: white;
+            border: none;
             width: 36px;
             height: 36px;
             border-radius: 4px;
@@ -287,11 +303,11 @@
             transition: background-color 0.2s, transform 0.1s;
             box-sizing: border-box;
         }
-        
+
         .btn-delete:hover {
             background-color: #c0392b;
         }
-        
+
         .btn-delete:active {
             transform: translateY(-50%) scale(0.92);
         }
@@ -317,22 +333,98 @@
                 background: none !important;
                 padding: 0 !important;
             }
+
             .page-container {
                 box-shadow: none !important;
                 border-radius: 0 !important;
                 padding: 15mm !important;
             }
         }
-        .template-tools{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;width:100%;max-width:850px;box-sizing:border-box;margin-bottom:20px;}
-        .template-tools button{margin:0!important;min-height:44px;cursor:pointer;}
-        #template-zoom{padding:12px 18px;border:1px solid #555;border-radius:8px;background:#fff;color:#222;font:600 15px sans-serif;}
-        .template-tools #pdf-status{width:100%;margin:0;}
-        .template-paper-viewport{width:100%;max-width:850px;overflow:auto;box-sizing:border-box;}
-        @media(max-width:760px){body{padding:12px!important;box-sizing:border-box;}.template-tools{position:sticky;top:0;z-index:20;background:#222;padding:10px;border-radius:10px;}.template-tools button{flex:1;min-width:120px;font-size:15px!important;padding:12px!important;}.template-paper-viewport{max-width:100%;}}
-        @media print{.template-paper-viewport>*{zoom:1!important}.template-tools{display:none;}.template-paper-viewport{overflow:visible;max-width:none;}}
+
+        .template-tools {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            width: 100%;
+            max-width: 850px;
+            box-sizing: border-box;
+            margin-bottom: 20px;
+        }
+
+        .template-tools button {
+            margin: 0 !important;
+            min-height: 44px;
+            cursor: pointer;
+        }
+
+        #template-zoom {
+            padding: 12px 18px;
+            border: 1px solid #555;
+            border-radius: 8px;
+            background: #fff;
+            color: #222;
+            font: 600 15px sans-serif;
+        }
+
+        .template-tools #pdf-status {
+            width: 100%;
+            margin: 0;
+        }
+
+        .template-paper-viewport {
+            width: 100%;
+            max-width: 850px;
+            overflow: auto;
+            box-sizing: border-box;
+        }
+
+        @media(max-width:760px) {
+            body {
+                padding: 12px !important;
+                box-sizing: border-box;
+            }
+
+            .template-tools {
+                position: sticky;
+                top: 0;
+                z-index: 20;
+                background: #222;
+                padding: 10px;
+                border-radius: 10px;
+            }
+
+            .template-tools button {
+                flex: 1;
+                min-width: 120px;
+                font-size: 15px !important;
+                padding: 12px !important;
+            }
+
+            .template-paper-viewport {
+                max-width: 100%;
+            }
+        }
+
+        @media print {
+            .template-paper-viewport>* {
+                zoom: 1 !important
+            }
+
+            .template-tools {
+                display: none;
+            }
+
+            .template-paper-viewport {
+                overflow: visible;
+                max-width: none;
+            }
+        }
     </style>
-<link rel="stylesheet" href="/brand-emblem.css">
+    <link rel="stylesheet" href="/brand-emblem.css">
 </head>
+
 <body>
 
     <div class="no-print-area">
@@ -340,10 +432,12 @@
     </div>
 
     <div class="page-container" id="orden-de-trabajo">
-        
+
         <div class="header-section">
-            <div class="ot-box"><span>OT N°</span><input type="text" value="" id="ot-number" aria-label="Número de orden"></div>
-            <div class="document-title">TOR<img class="brand-emblem" src="/brand-star.svg" alt="A"><span class="red-k">KK</span>U</div>
+            <div class="ot-box"><span>OT N°</span><input type="text" value="" id="ot-number"
+                    aria-label="Número de orden"></div>
+            <div class="document-title">TOR<img class="brand-emblem" src="/brand-star.svg" alt="A"><span
+                    class="red-k">KK</span>U</div>
             <div class="document-subtitle">Servicios Electromecánicos Integrales</div>
         </div>
 
@@ -354,32 +448,48 @@
                 <col style="width: 20%;">
                 <col style="width: 30%;">
             </colgroup>
-            <tr><th class="label">Nombre Cliente</th><td colspan="3"><input id="client-name" aria-label="Nombre Cliente" type="text"></td></tr>
             <tr>
-                <th class="label">Teléfono</th><td><input id="client-phone" aria-label="Teléfono" type="text" data-template-input="0"></td>
-                <th class="label">Modelo</th><td><input type="text"></td>
+                <th class="label">Nombre Cliente</th>
+                <td colspan="3"><input id="client-name" aria-label="Nombre Cliente" type="text"></td>
             </tr>
             <tr>
-                <th class="label">RUT</th><td><input id="client-rut" aria-label="RUT" type="text" data-template-input="1"></td>
-                <th class="label">Marca</th><td><input type="text"></td>
+                <th class="label">Teléfono</th>
+                <td><input id="client-phone" aria-label="Teléfono" type="text" data-template-input="0"></td>
+                <th class="label">Modelo</th>
+                <td><input type="text"></td>
             </tr>
             <tr>
-                <th class="label">Fecha Ingreso</th><td><input id="entry-date" aria-label="Fecha Ingreso" type="text" placeholder="DD/MM/AAAA" data-template-input="2"></td>
-                <th class="label">Patente</th><td><input id="client-plate" aria-label="Patente" type="text"></td>
+                <th class="label">RUT</th>
+                <td><input id="client-rut" aria-label="RUT" type="text" data-template-input="1"></td>
+                <th class="label">Marca</th>
+                <td><input type="text"></td>
             </tr>
             <tr>
-                <th class="label">Fecha Salida</th><td><input type="text" placeholder="DD/MM/AAAA" data-template-input="2"></td>
-                <th class="label">Chassis</th><td><input type="text"></td>
+                <th class="label">Fecha Ingreso</th>
+                <td><input id="entry-date" aria-label="Fecha Ingreso" type="text" placeholder="DD/MM/AAAA"
+                        data-template-input="2"></td>
+                <th class="label">Patente</th>
+                <td><input id="client-plate" aria-label="Patente" type="text"></td>
             </tr>
             <tr>
-                <th class="label">N° Interno</th><td><input type="text"></td>
-                <th class="label">Kilometraje</th><td><input type="text" data-template-input="3"></td>
+                <th class="label">Fecha Salida</th>
+                <td><input type="text" placeholder="DD/MM/AAAA" data-template-input="2"></td>
+                <th class="label">Chassis</th>
+                <td><input type="text"></td>
+            </tr>
+            <tr>
+                <th class="label">N° Interno</th>
+                <td><input type="text"></td>
+                <th class="label">Kilometraje</th>
+                <td><input type="text" data-template-input="3"></td>
             </tr>
         </table>
 
         <div class="avoid-break-container">
             <div class="section-title">Motivo de Ingreso:</div>
-            <div class="area-box"><div contenteditable="true" class="textarea-replacement"></div></div>
+            <div class="area-box">
+                <div contenteditable="true" class="textarea-replacement"></div>
+            </div>
         </div>
 
         <div class="section-title" id="titulo-trabajos">Detalle de Trabajos:</div>
@@ -403,13 +513,14 @@
             </tbody>
             <tfoot>
                 <tr>
-                    <td style="text-align: right; font-weight: bold;">SUBTOTAL</td>
+                    <td style="text-align: right; font-weight: bold;">NETO (1)</td>
                     <td id="neto-display" style="text-align: right; font-weight: bold;">$0</td>
                 </tr>
                 <tr>
                     <td style="text-align: right; font-weight: bold;">DESCUENTO</td>
                     <td style="text-align: right;">
-                        <input type="text" id="descuento-input" class="table-price-input" style="font-weight: bold; color: #cc0000;" value="$0" data-template-input="4">
+                        <input type="text" id="descuento-input" class="table-price-input"
+                            style="font-weight: bold; color: #cc0000;" value="$0" data-template-input="4">
                     </td>
                 </tr>
                 <tr>
@@ -440,4 +551,5 @@
     <script src="/plantillas/template-common.js?v=31ad48286bb8"></script>
     <script src="/plantillas/orden-trabajo.js?v=456a80f75eba"></script>
 </body>
+
 </html>
