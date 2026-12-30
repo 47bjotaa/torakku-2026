@@ -39,6 +39,92 @@
             document.getElementById("total-display").innerText = "$" + (subtotal + iva).toLocaleString('es-CL');
         }
 
+        // Respaldo fotográfico: las imágenes comprimidas quedan dentro de la plantilla,
+        // por lo que también viajan con el guardado y la edición del documento.
+        const otPhotoArea = document.getElementById('ot-photo-area');
+        const otPhotoInput = document.getElementById('ot-photo-files');
+        const otPhotoStatus = document.getElementById('ot-photo-status');
+        const OT_PHOTO_LIMIT = 8;
+        const setOtPhotoStatus = message => { if (otPhotoStatus) otPhotoStatus.textContent = message; };
+        function normalizeOtPhotoRows() {
+            if (!otPhotoArea) return;
+            otPhotoArea.querySelectorAll(':scope > img').forEach(image => {
+                const card = document.createElement('div'); card.className = 'photo-card';
+                image.replaceWith(card); card.append(image);
+            });
+            [...otPhotoArea.querySelectorAll(':scope > p, :scope > div:not(.photo-card)')].forEach(card => {
+                card.classList.add('photo-card');
+                const images = [...card.querySelectorAll(':scope > img')];
+                let previous = card;
+                for (const image of images.slice(1)) {
+                    const next = document.createElement('div'); next.className = 'photo-card';
+                    previous.after(next); next.append(image); previous = next;
+                }
+            });
+        }
+        if (otPhotoArea) new MutationObserver(normalizeOtPhotoRows).observe(otPhotoArea, { childList: true, subtree: true });
+        function otFileAsDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error('No se pudo preparar una fotografía.'));
+                reader.readAsDataURL(file);
+            });
+        }
+        async function compressOtPhoto(file) {
+            if (!file.type.startsWith('image/')) throw new Error(file.name + ' no es una imagen.');
+            if (file.size > 15 * 1024 * 1024) throw new Error(file.name + ' supera el máximo de 15 MB.');
+            const bitmap = await createImageBitmap(file);
+            const scale = Math.min(1, 1100 / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const context = canvas.getContext('2d');
+            if (!context) { bitmap.close(); throw new Error('No se pudo preparar la fotografía.'); }
+            context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
+            let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .76));
+            if (blob && blob.size > 380 * 1024) blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .58));
+            if (!blob || blob.size > 380 * 1024) throw new Error(file.name + ' sigue siendo muy pesada. Reduce su tamaño e inténtalo de nuevo.');
+            return await otFileAsDataUrl(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+        }
+        async function addOtPhotos(files) {
+            if (!otPhotoArea) return;
+            normalizeOtPhotoRows();
+            const incoming = [...files].filter(file => file.type.startsWith('image/'));
+            if (!incoming.length) { setOtPhotoStatus('Elige una imagen JPG, PNG o WebP.'); return; }
+            const available = OT_PHOTO_LIMIT - otPhotoArea.querySelectorAll('img').length;
+            if (available <= 0) { setOtPhotoStatus('La orden admite hasta ' + OT_PHOTO_LIMIT + ' fotografías.'); return; }
+            const selected = incoming.slice(0, available), added = [];
+            setOtPhotoStatus('Preparando fotografías…');
+            try {
+                for (const file of selected) {
+                    const image = document.createElement('img');
+                    image.src = await compressOtPhoto(file);
+                    image.alt = 'Respaldo fotográfico: ' + file.name.slice(0, 100);
+                    await image.decode(); added.push(image);
+                }
+                for (const image of added) {
+                    const card = document.createElement('div'); card.className = 'photo-card';
+                    card.append(image); otPhotoArea.append(card);
+                }
+                setOtPhotoStatus(otPhotoArea.querySelectorAll('img').length + ' de ' + OT_PHOTO_LIMIT + ' fotografías listas. Pulsa una y usa Suprimir para quitarla.');
+            } catch (error) {
+                setOtPhotoStatus(error instanceof Error ? error.message : 'No se pudieron agregar las fotografías.');
+            }
+        }
+        document.getElementById('add-ot-photos')?.addEventListener('click', () => otPhotoInput?.click());
+        otPhotoInput?.addEventListener('change', () => { void addOtPhotos(otPhotoInput.files || []); otPhotoInput.value = ''; });
+        otPhotoArea?.addEventListener('paste', event => {
+            const images = [...(event.clipboardData?.items || [])].filter(item => item.type.startsWith('image/')).map(item => item.getAsFile()).filter(Boolean);
+            if (images.length) { event.preventDefault(); void addOtPhotos(images); }
+        });
+        otPhotoArea?.addEventListener('input', () => {
+            otPhotoArea.querySelectorAll(':scope > .photo-card').forEach(card => { if (!card.textContent.trim() && !card.querySelector('img')) card.remove(); });
+            const total = otPhotoArea.querySelectorAll('img').length;
+            if (total) setOtPhotoStatus(total + ' de ' + OT_PHOTO_LIMIT + ' fotografías en la orden.');
+        });
+
         // ==============================================================
         // MOTOR DE CÁLCULO DINÁMICO DE ESPACIO (Para evitar saltos feos)
         // ==============================================================
@@ -47,6 +133,13 @@
             const btnAdd = document.getElementById('btn-add-row');
             const deletes = document.querySelectorAll('.btn-delete');
             const otNum = document.getElementById('ot-number').value;
+            normalizeOtPhotoRows();
+            const photoImages = [...(otPhotoArea?.querySelectorAll('img') || [])];
+            // Asegurar que las evidencias estén listas antes de ocultar cualquier
+            // parte del formulario; si una imagen falla, la ficha queda intacta.
+            for (const image of photoImages) {
+                if (!image.complete || !image.naturalWidth) await image.decode();
+            }
 
             // 1. Congelar inputs y ocultar UI
             btnAdd.style.display = 'none';
@@ -279,6 +372,24 @@
                     let finalizedBox = createObsBox(linesAccumulator);
                     agregarAlDOM(finalizedBox);
                 }
+            }
+
+            // Cada evidencia ocupa un recuadro completo. Se fuerza el inicio en hoja
+            // nueva y se cambia de página cada cuatro fotos para respetar márgenes.
+            if (photoImages.length) {
+                const photoSection = document.getElementById('ot-photo-section').cloneNode(true);
+                photoSection.querySelector('.photo-tools')?.remove();
+                photoSection.querySelectorAll('.photo-card').forEach((card, index) => {
+                    if (index > 0 && index % 4 === 0) {
+                        const pageBreak = document.createElement('div');
+                        pageBreak.className = 'html2pdf__page-break';
+                        card.before(pageBreak);
+                    }
+                });
+                const photoPageBreak = document.createElement('div');
+                photoPageBreak.className = 'html2pdf__page-break';
+                agregarAlDOM(photoPageBreak);
+                agregarAlDOM(photoSection);
             }
 
             // ------------------------------------------------------------------

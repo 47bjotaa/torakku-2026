@@ -202,6 +202,15 @@
             padding: 4px 6px;
         }
 
+        .ot-photo-section { margin-top: 20px; }
+        .ot-photo-section .photo-area { min-height: 72px; }
+        .ot-photo-section .photo-tools { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 8px; font:10pt Arial,sans-serif; }
+        .ot-photo-section .photo-tools button { padding:8px 12px; border:1px solid #999; border-radius:5px; background:#f4f4f4; color:#222; cursor:pointer; }
+        .ot-photo-section .photo-tools small { color:#666; }
+        .ot-photo-section .editable-area:empty::before { content:attr(placeholder); color:#888; }
+        .ot-photo-section .photo-card { display:flex; align-items:center; justify-content:center; height:58mm; min-height:58mm; margin:0 0 3mm; padding:3mm; border:1px solid #999; box-sizing:border-box; break-inside:avoid !important; page-break-inside:avoid !important; }
+        .ot-photo-section .photo-card img { display:block; max-width:100%; max-height:48mm; width:auto; height:auto; object-fit:contain; margin:0 auto; }
+
         .textarea-replacement {
             width: 100%;
             min-height: 68px;
@@ -543,13 +552,24 @@
         <div id="bloque-obs">
             <div class="section-title">Observaciones Adicionales:</div>
             <div class="area-box"><textarea rows="4" id="obs-textarea"></textarea></div>
+            <div class="ot-photo-section" id="ot-photo-section">
+                <div class="section-title">Respaldo fotográfico:</div>
+                <div class="area-box photo-area">
+                    <div class="photo-tools no-print">
+                        <button id="add-ot-photos" type="button">Agregar fotos</button>
+                        <input id="ot-photo-files" type="file" accept="image/*" multiple hidden>
+                        <small id="ot-photo-status" role="status">También puedes pegar una imagen aquí con Ctrl+V.</small>
+                    </div>
+                    <div class="editable-area" id="ot-photo-area" contenteditable="true" aria-label="Respaldo fotográfico de la orden de trabajo" placeholder="Pega fotografías aquí o pulsa Agregar fotos..."></div>
+                </div>
+            </div>
         </div>
 
     </div>
 
     <script src="/plantillas/template-state.js?v=feca8df8d7db"></script>
     <script src="/plantillas/template-common.js?v=31ad48286bb8"></script>
-    <script src="/plantillas/orden-trabajo.js?v=456a80f75eba"></script>
+    <script src="/plantillas/orden-trabajo.js?v=20261230-ot-photo-v1"></script>
 </body>
 
 </html>
