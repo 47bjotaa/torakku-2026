@@ -132,6 +132,7 @@
             const element = document.getElementById('orden-de-trabajo');
             const btnAdd = document.getElementById('btn-add-row');
             const deletes = document.querySelectorAll('.btn-delete');
+            const tablaTrabajos = document.getElementById('tabla-trabajos');
             const otNum = document.getElementById('ot-number').value;
             normalizeOtPhotoRows();
             const photoImages = [...(otPhotoArea?.querySelectorAll('img') || [])];
@@ -145,10 +146,34 @@
             btnAdd.style.display = 'none';
             deletes.forEach(btn => btn.style.display = 'none'); 
             element.querySelectorAll('input').forEach(i => i.setAttribute('value', i.value));
+
+            // Los campos de la ficha usan controles de formulario al editar; para el
+            // PDF se dibujan como texto centrado verticalmente. Así no se recortan
+            // fechas ni valores y los placeholders vacíos no aparecen impresos.
+            const printableInputs = [];
+            element.querySelectorAll('input[type="text"]').forEach(input => {
+                if (tablaTrabajos.contains(input)) return;
+                const style = getComputedStyle(input), printable = document.createElement('div');
+                printable.textContent = input.value;
+                printable.style.width = style.width;
+                printable.style.minHeight = '6mm';
+                printable.style.boxSizing = 'border-box';
+                printable.style.display = 'flex';
+                printable.style.alignItems = 'center';
+                printable.style.padding = style.padding;
+                printable.style.font = style.font;
+                printable.style.color = style.color;
+                printable.style.textAlign = style.textAlign;
+                printable.style.whiteSpace = 'pre-wrap';
+                printable.style.overflowWrap = 'anywhere';
+                input.parentNode.insertBefore(printable, input);
+                printableInputs.push({ input, printable, display: input.style.display });
+                input.style.display = 'none';
+            });
+            element.classList.add('pdf-exporting');
             
             // 2. Ocultar los bloques originales para insertar fragmentos medidos
             const tituloTrabajos = document.getElementById('titulo-trabajos');
-            const tablaTrabajos = document.getElementById('tabla-trabajos');
             const bloqueObs = document.getElementById('bloque-obs');
             const obsTextarea = document.getElementById('obs-textarea');
 
@@ -418,6 +443,8 @@
                 bloqueObs.style.display = 'block';
                 btnAdd.style.display = 'block';
                 deletes.forEach(btn => btn.style.display = ''); 
+                printableInputs.forEach(({ input, printable, display }) => { printable.remove(); input.style.display = display; });
+                element.classList.remove('pdf-exporting');
             }
         }
         document.getElementById('download-btn').addEventListener('click',function(){
